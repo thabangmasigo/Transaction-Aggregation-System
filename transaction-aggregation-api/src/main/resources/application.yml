@@ -1,0 +1,25 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: transaction-aggregation-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
+    username: ${DB_USERNAME:transactions}
+    password: ${DB_PASSWORD:transactions}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema management to be decided (e.g. Flyway/Liquibase); never let Hibernate own the schema.
+      ddl-auto: none
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
