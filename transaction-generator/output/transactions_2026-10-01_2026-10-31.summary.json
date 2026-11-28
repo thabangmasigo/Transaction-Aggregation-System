@@ -1,0 +1,127 @@
+{
+  "data_file": "transactions_2026-10-01_2026-10-31.csv",
+  "anomalies_file": "transactions_2026-10-01_2026-10-31.anomalies.csv",
+  "records_written": 33119,
+  "clean_unique_records": 32606,
+  "period": {
+    "start": "2026-10-01",
+    "end": "2026-10-31",
+    "paydays": [
+      "2026-10-23"
+    ]
+  },
+  "parameters": {
+    "customers": 1000,
+    "start": "2026-10-01",
+    "days": 31,
+    "active_ratio": 0.3,
+    "daily_txns": [
+      1,
+      5
+    ],
+    "payday_active_ratio": 0.3,
+    "payday_txns": [
+      10,
+      20
+    ],
+    "payday": 25,
+    "duplicate_rate": 0.01,
+    "late_rate": 0.02,
+    "max_late_days": 3,
+    "malformed_rate": 0.005,
+    "reversal_rate": 0.01,
+    "foreign_rate": 0.03,
+    "format": "csv",
+    "output_dir": "/Users/thabang/repos/Transaction-Aggregation-System/transaction-generator/output",
+    "name": null,
+    "seed": 42
+  },
+  "anomalies": {
+    "duplicate": 342,
+    "late_arrival": 710,
+    "malformed:invalid_amount": 18,
+    "malformed:invalid_currency": 24,
+    "malformed:invalid_timestamp": 33,
+    "malformed:missing_account_number": 26,
+    "malformed:missing_transaction_id": 17,
+    "malformed:negative_amount": 30,
+    "malformed:unknown_transaction_type": 23
+  },
+  "clean_totals_by_currency_and_direction": {
+    "EUR:CREDIT": {
+      "count": 3,
+      "amount": "24.96"
+    },
+    "EUR:DEBIT": {
+      "count": 75,
+      "amount": "1795.35"
+    },
+    "GBP:CREDIT": {
+      "count": 5,
+      "amount": "171.58"
+    },
+    "GBP:DEBIT": {
+      "count": 82,
+      "amount": "1686.08"
+    },
+    "USD:DEBIT": {
+      "count": 72,
+      "amount": "1337.75"
+    },
+    "ZAR:CREDIT": {
+      "count": 4479,
+      "amount": "10451720.77"
+    },
+    "ZAR:DEBIT": {
+      "count": 27890,
+      "amount": "18241342.43"
+    }
+  },
+  "clean_records_by_transaction_type": {
+    "CARD_PURCHASE": 15364,
+    "EFT_PAYMENT": 3203,
+    "PREPAID_PURCHASE": 2807,
+    "DEBIT_ORDER": 2203,
+    "ATM_WITHDRAWAL": 2156,
+    "INTERNAL_TRANSFER": 2135,
+    "EFT_RECEIVED": 1905,
+    "FEE": 1318,
+    "CASH_DEPOSIT": 971,
+    "REVERSAL": 333,
+    "SALARY": 211
+  },
+  "clean_records_by_transaction_date": {
+    "2026-10-01": 856,
+    "2026-10-02": 954,
+    "2026-10-03": 880,
+    "2026-10-04": 878,
+    "2026-10-05": 935,
+    "2026-10-06": 980,
+    "2026-10-07": 899,
+    "2026-10-08": 932,
+    "2026-10-09": 924,
+    "2026-10-10": 991,
+    "2026-10-11": 977,
+    "2026-10-12": 940,
+    "2026-10-13": 955,
+    "2026-10-14": 887,
+    "2026-10-15": 892,
+    "2026-10-16": 916,
+    "2026-10-17": 982,
+    "2026-10-18": 951,
+    "2026-10-19": 909,
+    "2026-10-20": 843,
+    "2026-10-21": 932,
+    "2026-10-22": 968,
+    "2026-10-23": 4972,
+    "2026-10-24": 900,
+    "2026-10-25": 933,
+    "2026-10-26": 872,
+    "2026-10-27": 860,
+    "2026-10-28": 877,
+    "2026-10-29": 888,
+    "2026-10-30": 948,
+    "2026-10-31": 975
+  },
+  "generation_seconds": 0.45
+}

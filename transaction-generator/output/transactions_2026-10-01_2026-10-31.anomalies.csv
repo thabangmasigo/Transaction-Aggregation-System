@@ -1,0 +1,1224 @@
+record_number,transaction_id,anomaly,detail
+63,53ed75f6-3ec7-4cca-b031-e2cd1687819b,malformed,invalid_currency
+160,35f0b1be-7aa1-419a-ba93-98bbacdbd5f2,malformed,invalid_timestamp
+183,8d78e1c8-4f4f-4145-92a7-c5d608caa5a8,duplicate,exact resend
+451,5f6bbc54-f392-460b-a4c5-ee2dba41348a,duplicate,exact resend
+501,00926d61-368b-4d68-83c6-b5324b25c483,duplicate,exact resend
+558,8fd8acb4-c8fb-4050-a460-cf44a7674726,duplicate,exact resend
+581,dde4cd87-d96d-4200-9947-c72a5c613985,malformed,negative_amount
+653,b77e5f7a-80a2-43e3-b3f6-07309665df7c,malformed,missing_account_number
+675,d25697ad-0def-4fd0-951f-de3f573ecc3a,duplicate,exact resend
+730,10fd7164-819f-4393-82ce-ef41b2cfba8b,malformed,missing_transaction_id
+816,23900c1d-d129-4d13-b7b5-67b4172d2bd0,duplicate,exact resend
+829,fdd5b0f8-d6d7-44fd-af69-a9805ad479ef,malformed,missing_account_number
+854,32a4a8a4-32f9-4771-8799-7940f9adde7d,duplicate,exact resend
+855,3ae19f9c-0634-40e6-8d2c-e7964878917a,duplicate,exact resend
+862,d50b969b-601e-4b84-b8b5-1be4aa7f97c6,malformed,invalid_timestamp
+865,e4ba28fc-9b50-4366-8da3-b59e633b35fd,malformed,invalid_currency
+878,7066e289-1644-44a0-9115-1fffdcb91d5f,late_arrival,1 day(s) late
+977,bb0c7919-330c-4ff5-88a5-fa0d09a85dc5,late_arrival,1 day(s) late
+987,353ee9c4-2c44-4e5f-a08a-82056de4edba,duplicate,exact resend
+1056,2b4e1135-d02e-4ccc-ae03-43a94dff80fc,malformed,invalid_currency
+1077,3eda9150-3993-4371-bc60-ae1c8818d277,malformed,unknown_transaction_type
+1101,122147ab-dc91-473a-b167-3c86ccf96b5b,duplicate,exact resend
+1126,429e5407-096c-4b05-b53e-0a4cdc986ec2,malformed,unknown_transaction_type
+1155,d38bca4e-53fd-4674-87f7-66a9b0a95fc9,malformed,missing_account_number
+1183,9ea2ec30-6d88-41ba-96c3-d78ff1576130,duplicate,exact resend
+1204,2fb7e9bd-5fe9-4750-ad28-a2a82baeafc7,late_arrival,1 day(s) late
+1258,2e240f8b-e12c-4734-8b5d-e8a8fc962f6f,duplicate,exact resend
+1278,6511e61a-1436-45f5-8c81-926079ec533c,late_arrival,1 day(s) late
+1390,f2f51ee4-b97a-4f6c-9a7c-6479a61bf785,malformed,negative_amount
+1471,08d73827-c2b2-415d-9608-e6ac9cf2f216,late_arrival,1 day(s) late
+1538,5d2d113b-fb5e-4c15-8bfa-e8d6b4ed4d1d,late_arrival,1 day(s) late
+1554,f14552c8-349d-409f-89bc-c9fc3712e715,malformed,missing_transaction_id
+1668,420fd9a8-d45b-4e9b-b61e-c0ed8ddd2994,late_arrival,1 day(s) late
+1678,c1de6d58-518e-48fd-a252-439052a3069d,late_arrival,1 day(s) late
+1719,fa60ede1-e5eb-472d-b11c-0ac58c0b393a,late_arrival,1 day(s) late
+1808,b8012d83-faea-4054-9fb5-6c40072a5087,duplicate,exact resend
+1809,2ddc3792-8b5b-43df-9701-8ade04a0c599,duplicate,exact resend
+1810,691acd19-a295-4303-a5c5-677fd8afa26c,duplicate,exact resend
+1849,dcaeedcd-67d7-4873-8f7b-524587aa2080,late_arrival,1 day(s) late
+1890,47f0652e-859b-4fb3-9bbb-cd3613ddd5b2,malformed,invalid_amount
+1909,cc5f9dc1-33c3-4d8c-8360-64a336ed1588,late_arrival,1 day(s) late
+1945,d211ad6b-517a-40e7-9624-b1813bbedece,late_arrival,1 day(s) late
+2043,3fe1606a-9da1-440e-87f2-0e72dd3184e2,malformed,invalid_timestamp
+2137,ca7626cc-acd6-4d3e-98cb-58df20a44284,malformed,missing_account_number
+2153,cc153371-14f6-45ed-9862-fe2f539f8e26,malformed,missing_transaction_id
+2280,fc9bca74-cf0c-44d8-956a-76de7af22f56,malformed,missing_account_number
+2368,84618581-ecb3-4a78-9ab1-2a4c70e0bae3,duplicate,exact resend
+2384,823d269c-2da4-4bc5-9966-88c98623d81e,late_arrival,2 day(s) late
+2432,ab5f69c9-357c-420c-b7bf-a1819262d5ac,late_arrival,1 day(s) late
+2441,a5e65ec4-6a36-4425-ba41-dd2ecab21438,late_arrival,2 day(s) late
+2443,22173f70-b646-4a1f-9f74-02f2bd8927fb,late_arrival,1 day(s) late
+2470,2a48b60d-c632-4305-abd1-fe982d2654f5,duplicate,exact resend
+2478,87f330bc-f8e0-4258-9771-ae2ad10e095e,late_arrival,1 day(s) late
+2480,af3801e1-7471-4678-88a8-fbdc522a5bb1,duplicate,exact resend
+2532,d21eaf8a-c979-4451-b8e1-18d6e73826f3,duplicate,exact resend
+2549,41a03734-baf3-42fb-b895-7c93c28aa3ec,late_arrival,1 day(s) late
+2551,5ada641f-a20b-467e-89f1-1d3106a0493f,duplicate,exact resend
+2611,f31a21ef-4a29-4380-adc5-4709fa744ca5,duplicate,exact resend
+2622,6963acba-77bd-4a18-94d3-e54dc2335b06,late_arrival,1 day(s) late
+2639,7c13f47a-c80c-4195-8b65-84ce7acc9970,late_arrival,2 day(s) late
+2685,57cb90a8-bd59-4275-803d-2d9fb5e2ec2d,malformed,unknown_transaction_type
+2691,95d77211-d237-4811-a827-0f6ceec59661,duplicate,exact resend
+2698,55b09d8f-2fe4-4324-a5ed-a0a8620423f1,duplicate,exact resend
+2702,ba963dfa-3068-4b1b-ba17-d5bd8b2534bb,malformed,missing_account_number
+2837,9b0c020d-c7a9-4087-8614-1175895b13de,duplicate,exact resend
+2872,b8dddfc2-963b-431c-bc7c-356de7dd93a5,late_arrival,3 day(s) late
+2874,1491cdf9-fe5d-472a-9079-c6f8d563680d,late_arrival,2 day(s) late
+2897,20cdf1d6-1432-4110-b458-652219a24681,duplicate,exact resend
+2948,822c4d41-2f6a-49d2-ba59-a3bf8ad06522,late_arrival,1 day(s) late
+2960,9a8d9ca3-1c31-4133-832d-497b559e7481,late_arrival,1 day(s) late
+3098,75ac4b75-bc18-4788-8ee5-e13f1e9fff71,duplicate,exact resend
+3149,74fefd13-e0eb-4f51-a3bc-cb23ae22a98f,malformed,negative_amount
+3154,486032b2-6b83-4aae-9a09-550f35f591b7,late_arrival,2 day(s) late
+3223,fd3f5cfe-b75f-4198-9642-4dd0086e94a7,late_arrival,1 day(s) late
+3226,37a29938-90f3-49dd-9b50-e52092496ed4,malformed,negative_amount
+3227,871fba36-73a8-4091-b305-7367f403dc5c,malformed,missing_account_number
+3274,08cc75d7-8f7b-4817-8e29-2617dbfaedfc,late_arrival,2 day(s) late
+3348,a76180c7-7d28-4421-a43f-45febc4716ad,late_arrival,3 day(s) late
+3367,ea83a15c-513f-4075-b59d-fb3f10fb20d2,duplicate,exact resend
+3375,08571c34-bb09-4b5b-a785-add7c1bcbbb0,duplicate,exact resend
+3376,27e21f8a-88b4-4856-89be-a7e9a0848a44,duplicate,exact resend
+3398,f1624df9-21e1-4ae8-9795-bee7b510561a,late_arrival,3 day(s) late
+3406,8a22538d-7cff-43c6-a771-b6268ebeeab5,late_arrival,2 day(s) late
+3439,d554fadf-7633-4d1d-a694-940dddc5c146,late_arrival,2 day(s) late
+3549,c8cda671-c91d-4f07-80e2-811ba2f445e8,late_arrival,2 day(s) late
+3581,1634cfd5-a635-49e7-aa6a-eb6c9abd68be,duplicate,exact resend
+3582,c0d23e9d-cf4d-4143-8077-2049413050cf,duplicate,exact resend
+3583,90dd9b6d-ccbe-459f-8b81-ba955c01243f,duplicate,exact resend
+3646,cea8be58-e2ca-478d-b6bd-0773d805ee6a,late_arrival,3 day(s) late
+3652,53f26ca3-f566-49e9-960a-fa6c24574ff9,late_arrival,1 day(s) late
+3737,66946aa9-49f4-4e31-bba6-c1afd037a903,malformed,missing_account_number
+3767,a401bc47-294f-48cc-a197-f7b704395b6b,late_arrival,1 day(s) late
+3811,ba19cf04-5818-41ae-8796-3a8dcb3e75c7,late_arrival,3 day(s) late
+3829,2c6e7aa8-0e81-41fd-bf96-abade60d9941,late_arrival,3 day(s) late
+3868,b93df0b6-b603-41aa-8956-1001119d5cb0,late_arrival,3 day(s) late
+3917,0fc4350e-8e31-4669-b46c-1f358056d992,late_arrival,2 day(s) late
+3946,d28bffff-630b-42e9-b79e-b4c331379480,late_arrival,1 day(s) late
+3965,605ef40a-f8c0-49ca-a415-eeebfa4e9dad,malformed,invalid_amount
+3972,4f7c0c4e-5136-4635-af07-a45bf92d66a5,late_arrival,2 day(s) late
+4007,82e2b59d-ee1e-4617-9ce1-c40e9ae6ee8a,late_arrival,2 day(s) late
+4015,3c7dea5f-037e-44db-8853-4f2b5250e4da,late_arrival,3 day(s) late
+4022,76fc90e7-dbff-42a9-9842-b7eebfdb4ed8,late_arrival,2 day(s) late
+4032,39d00f87-ff6c-41a4-aacd-5724cd752ade,late_arrival,2 day(s) late
+4065,24ab6f4d-d2eb-45a1-b55e-632947a13168,late_arrival,3 day(s) late
+4083,8d6e3095-e847-4db7-a61d-14c6f6e38919,late_arrival,1 day(s) late
+4093,3926f68b-1a96-49d0-812a-fff666baff8a,late_arrival,3 day(s) late
+4104,ba19cf04-5818-41ae-8796-3a8dcb3e75c7,duplicate,exact resend
+4135,2dfba306-b9e1-4e88-86ff-c739daf18cd1,duplicate,exact resend
+4196,e206a638-9280-45dc-9a38-9dc3c5a82469,malformed,missing_account_number
+4227,aef2b2e1-f2f5-43e2-8285-4df281e7df56,malformed,invalid_timestamp
+4249,80de1dbe-4af7-4ae2-9af3-98378ab55352,late_arrival,3 day(s) late
+4263,4089e410-a75c-421d-9926-85af72357ab8,duplicate,exact resend
+4283,80c7008f-75d0-4854-bade-9c5242e3e199,late_arrival,1 day(s) late
+4302,8fa9569b-eb75-46c3-916a-d50453ec1b64,duplicate,exact resend
+4307,15bbe42b-b9d3-4e5e-a663-b1fd3effe0de,late_arrival,2 day(s) late
+4322,d3ea3af0-87e3-40b9-b72c-b351efc43fa5,malformed,invalid_currency
+4377,6b0df8c4-9791-4ee4-8911-d4194bf86ed9,duplicate,exact resend
+4412,3926f68b-1a96-49d0-812a-fff666baff8a,duplicate,exact resend
+4427,4fc86ae9-181e-4c68-8ff4-a938f59ca4ca,late_arrival,3 day(s) late
+4447,5e1a12b8-f36c-46e2-937f-1d472514ca68,duplicate,exact resend
+4469,ea5a6c7a-f10d-4b2b-bb5e-7e2c15741fb2,duplicate,exact resend
+4495,9b185d51-a3d4-4f72-ac01-a36551f71518,late_arrival,2 day(s) late
+4537,ecc071b4-7bea-48ea-a908-843f46bede46,duplicate,exact resend
+4538,369d1b9e-f064-4867-820b-894563736539,duplicate,exact resend
+4539,5f194bdc-1a72-4d70-8dbb-dff9333682f7,duplicate,exact resend
+4581,d11df3f9-bd44-4ea7-ac2d-c621098ae85b,late_arrival,2 day(s) late
+4659,4913b80d-12b6-4da2-a34c-797221643c43,malformed,missing_transaction_id
+4686,252a3ca1-c4bd-4bba-810a-8e8062f73ff7,late_arrival,3 day(s) late
+4698,e5239e0e-e96a-4f6e-8d52-0a99496e7a75,duplicate,exact resend
+4789,5eddd1c9-4c3b-4902-b187-79a11f33e33d,malformed,missing_transaction_id
+4907,5b35b6a2-febe-43a9-95a4-161a47e52f3a,late_arrival,3 day(s) late
+4960,5c8b4dd8-d9dd-4547-ab85-052a939d5aab,late_arrival,3 day(s) late
+4969,a538f4f4-0590-4ba7-818b-5217afc0d9b7,duplicate,exact resend
+4991,0d4ef0a3-9d42-4b44-8f31-d0d11ad261a6,late_arrival,3 day(s) late
+5013,4e4211e1-638c-4e09-a794-c9a49b1eeafc,late_arrival,2 day(s) late
+5024,5d5437ba-0091-4af9-8e71-24288cf57403,late_arrival,3 day(s) late
+5117,93dd2803-144d-474f-b754-724f28068686,late_arrival,1 day(s) late
+5168,51133021-500e-4f4d-ad52-161aefae7e9b,duplicate,exact resend
+5185,ead56d45-c22d-45ed-883c-05f569940e03,late_arrival,1 day(s) late
+5278,8b1b35c6-1f4b-4220-8171-685d1288c9e7,late_arrival,3 day(s) late
+5315,e553053f-b7c7-4342-93e2-6216526a0ccb,late_arrival,3 day(s) late
+5357,4d1c8a4a-51be-47d3-8e98-9244ec829c50,duplicate,exact resend
+5361,da6ba2a0-41b6-4588-aa3a-cb648b5b6c01,malformed,invalid_currency
+5372,46b8588e-0505-461d-ae62-99d0b13031b3,late_arrival,2 day(s) late
+5449,fac30cec-4bbc-461c-8f42-489ad42388d7,late_arrival,1 day(s) late
+5489,c7b2845e-7b8e-4100-b6b9-4a4fecd5c075,duplicate,exact resend
+5491,3649d5d1-1760-45f2-93da-35cd773eb528,duplicate,exact resend
+5529,1298fa8c-4748-4dc6-83f3-8ab2e18a9422,late_arrival,1 day(s) late
+5535,2a5559a0-7dbb-4cb9-b99c-e66416492b49,duplicate,exact resend
+5536,1f059128-06a2-47d0-8a79-e14de47fa91b,duplicate,exact resend
+5537,00b9d720-4686-407c-8cb8-3d7decf5b028,duplicate,exact resend
+5538,8d30f179-7f7d-4825-9069-581a86e4b4ef,duplicate,exact resend
+5583,01f54557-4859-4181-ace2-a489acb9731c,late_arrival,2 day(s) late
+5604,d53062bd-e273-4a29-9f07-cad479ec32ac,malformed,unknown_transaction_type
+5632,e67620a5-fee5-4165-9b80-6ee6cb2889c2,late_arrival,3 day(s) late
+5703,d6cf6f1c-aff7-4e48-a2b2-f04952c2cd55,late_arrival,3 day(s) late
+5707,86cd3468-01c8-452b-9150-e8c721b8d554,duplicate,exact resend
+5725,816e1541-7241-488a-b41a-0b90abd58a27,late_arrival,1 day(s) late
+5749,659aea40-d2ed-417d-ac99-ce8149943c81,late_arrival,3 day(s) late
+5783,0b074323-d7d3-4613-9f96-a3790628b83b,late_arrival,3 day(s) late
+5805,caa46ee5-d4f8-46b9-8514-9f56e4b9a730,malformed,unknown_transaction_type
+5912,de284130-a833-4b3d-a080-d45c82b4330b,malformed,invalid_currency
+5916,56325969-e64d-4d85-b855-5c43106a3ba9,duplicate,exact resend
+5924,1a133980-ea7a-473f-8a22-a389136a8181,malformed,invalid_currency
+5982,c3c934d9-e519-4556-89c5-274e1801c340,duplicate,exact resend
+5998,a9bc4a95-6799-4400-9258-eb33902ddf0d,late_arrival,3 day(s) late
+6003,8fb9f8b3-9901-422d-baac-66d42b5c2fbf,late_arrival,3 day(s) late
+6016,dfb14860-4ad2-44e5-9955-05ea15d65d17,late_arrival,3 day(s) late
+6095,11c217b2-7903-4eb3-9d13-5524a0035a4d,late_arrival,2 day(s) late
+6102,c59adc06-941f-44d1-94bc-c25c5a088d54,late_arrival,2 day(s) late
+6127,c502948a-94c8-408d-8987-bdda2c2b779a,duplicate,exact resend
+6168,376f3f71-d55c-40dc-abf9-4933013b3340,late_arrival,3 day(s) late
+6170,8425fd0c-a8ce-48dd-bc53-54df40cef013,late_arrival,3 day(s) late
+6180,294b3bf9-b385-4522-9be1-2a19dafbe7d3,late_arrival,2 day(s) late
+6246,adff4da0-0d7f-4ce9-82a1-9b06bb303788,late_arrival,2 day(s) late
+6332,a3c32fcb-6542-4c44-a6aa-dfb342f5716e,late_arrival,3 day(s) late
+6338,b8d3d9ce-fe0c-4bd8-af01-cc5e5032a58d,late_arrival,1 day(s) late
+6355,2c28c1cb-b368-4d51-be6c-ac6602b7a971,duplicate,exact resend
+6361,46519c1e-ff0f-4dfe-a8fc-bc573e9faf23,late_arrival,2 day(s) late
+6417,6b7791e1-084c-4ab1-a5cb-1518fe1c21f6,late_arrival,1 day(s) late
+6428,c92bef7c-8872-4028-af99-1999f79b245e,malformed,invalid_currency
+6442,e73f0951-ea3f-4a07-83d9-fb96ad1074c1,duplicate,exact resend
+6443,1c9c05a8-73b2-4d7a-bb74-d2af70af0e90,duplicate,exact resend
+6490,74cdf258-6629-4239-92c8-d3c96011ca2a,late_arrival,3 day(s) late
+6497,0e64ddeb-b6d7-4376-8845-fb8619239281,late_arrival,1 day(s) late
+6547,095c7256-c5aa-4ca7-8891-e0b216e48d82,late_arrival,3 day(s) late
+6565,ff02cc2e-6e23-46fb-91c8-e67aaa9f3cab,duplicate,exact resend
+6584,7fa3ea33-3fa7-40bf-b360-71714e5fa7a1,late_arrival,1 day(s) late
+6691,681b55eb-72c0-4cd6-a5e0-3e32c21fd34b,late_arrival,1 day(s) late
+6708,36049f5b-4afd-451c-9eb1-3303f2185b50,malformed,unknown_transaction_type
+6714,e469db28-b25a-45ce-b8a4-3327372a6c21,duplicate,exact resend
+6735,f413b85e-4e17-43bc-ab6e-e90c1a0cc967,late_arrival,3 day(s) late
+6737,080dab32-25bd-4f17-9c38-dc67d105ca4f,late_arrival,1 day(s) late
+6754,2f09a3a0-275e-491d-8454-f50782bb4ee7,late_arrival,3 day(s) late
+6757,16ea8619-9e54-4bcd-915d-789c025134e3,late_arrival,2 day(s) late
+6793,8bead2c2-0dfe-4695-9a27-f7d57bd98f8d,duplicate,exact resend
+6795,e05a234e-5f06-435a-8ef5-5c39e2424dd1,late_arrival,1 day(s) late
+6815,44f07222-91f8-4652-8a08-8593ede01038,duplicate,exact resend
+6820,2b28f899-d0a5-40f5-9a9e-eb1c9fa2a86e,malformed,invalid_amount
+6835,3814b5f5-eaeb-48b1-9d0d-6df69c32f43d,malformed,invalid_timestamp
+6866,10f60b14-58ac-4f47-97f6-48034f588b5d,duplicate,exact resend
+6930,19ceb9bb-7325-459b-bda7-92b276929442,malformed,negative_amount
+7009,79900dbc-6dc6-4203-8ba4-aac21bf8204f,late_arrival,3 day(s) late
+7012,8eef88c6-c4a5-4e32-bea7-0e1b3d07719f,late_arrival,1 day(s) late
+7014,33cad49c-f426-4abc-b5d7-8ff24e898fc3,duplicate,exact resend
+7046,074922ee-b7c0-460c-95db-28a3ce9e2a25,malformed,unknown_transaction_type
+7058,cfdc6db4-b19f-4075-bfc6-cda5357fb7a3,malformed,negative_amount
+7127,16f5328a-fd67-4f4e-aa67-32bb1d1e626b,duplicate,exact resend
+7139,a97bd398-c05a-4d09-882d-ec5f11ca8648,malformed,invalid_timestamp
+7149,371baf0f-c0a8-47be-84c0-5c0ae14eaba5,malformed,invalid_timestamp
+7165,e1419716-3af1-4b1d-a029-e660c83c0eae,late_arrival,1 day(s) late
+7199,1464c290-26e8-4665-a915-cd4ea23a23cb,late_arrival,1 day(s) late
+7236,2e82e8b4-0a28-46b9-a0bd-8698718ed4de,late_arrival,2 day(s) late
+7288,f6260f03-fe71-478d-b133-7403f715b0f5,duplicate,exact resend
+7334,742c7d6e-0d1f-4ce7-9e78-17805229a5ab,late_arrival,2 day(s) late
+7345,94a3a0a2-4d00-4ffc-88ea-f08afdc9dca3,malformed,negative_amount
+7346,2b269196-efd2-418f-b47b-251b61759921,late_arrival,3 day(s) late
+7363,cd0e9a0e-c5f5-42fd-bc08-b1f8eeb14881,late_arrival,1 day(s) late
+7382,d827af11-8f48-4d3b-82bb-9ea5062b50fd,late_arrival,2 day(s) late
+7388,e9c758a9-2041-42cc-bc2b-dd89306db493,duplicate,exact resend
+7389,abfaa511-bb57-4f4e-9875-a92b7b0b0249,duplicate,exact resend
+7564,daee3c62-545d-440a-963e-f05906491da3,malformed,invalid_timestamp
+7594,140775a3-3769-4bca-a3fb-474061f6e0e5,late_arrival,1 day(s) late
+7598,dd104fdc-2c1d-4d98-a60b-57cbe7cf7bdc,late_arrival,2 day(s) late
+7618,3d44c372-fc01-41ab-8ab3-a32cb69346e1,late_arrival,2 day(s) late
+7719,50c0a9a0-67b8-4cd8-9f03-64b92ae7f56d,late_arrival,1 day(s) late
+7753,ddb7c3d2-f025-4110-a551-824b24e831c4,late_arrival,1 day(s) late
+7786,48820992-9a82-418a-8789-6782187d1588,late_arrival,1 day(s) late
+7802,834805ee-fd41-49bf-b86c-e90961c4a4bb,malformed,invalid_timestamp
+7925,9551ef11-041a-4c4f-a2d1-dcf949402d29,late_arrival,2 day(s) late
+7971,e3feed9b-c0f1-4d66-8370-4ea8b947f585,late_arrival,3 day(s) late
+8003,4c030a19-187e-4222-b937-cf6a197f0561,late_arrival,2 day(s) late
+8007,43b30489-31fa-4381-98ee-a6c67560ffcd,late_arrival,2 day(s) late
+8018,00d7f036-4e54-4c0b-9d88-e434ff344647,late_arrival,1 day(s) late
+8052,6240d7eb-8e15-480f-87a6-d638c63e48d3,late_arrival,1 day(s) late
+8060,c5f8513b-3b51-4440-a64f-47e651734344,duplicate,exact resend
+8167,23d96aef-bb5c-4df8-abfe-33f68c8e632a,late_arrival,1 day(s) late
+8187,9a89e30e-49e5-46f9-b68b-cfe403d59fb5,duplicate,exact resend
+8194,3eaf1d51-4ef7-41c0-8edd-52bce07a35c6,duplicate,exact resend
+8235,eb036591-4972-4c86-afcd-6edf1ed5bb2a,malformed,invalid_timestamp
+8292,e0302758-2b59-4412-b563-4cef689002c9,duplicate,exact resend
+8305,25adbf23-0442-43ad-9f55-0351ad9b895f,duplicate,exact resend
+8341,76cc168e-5ef3-457a-9dc9-c99d7b7201c1,late_arrival,3 day(s) late
+8355,f327b741-c469-4429-8a04-5514dcccc091,late_arrival,1 day(s) late
+8364,c1eecf2a-c724-4d3b-ad53-759cd8fce85c,late_arrival,2 day(s) late
+8450,61247f2b-cfd7-4497-8b6a-bd6747df4084,malformed,invalid_timestamp
+8513,f6cada89-973a-4c79-9a5e-ea62fb50cdf5,late_arrival,2 day(s) late
+8535,7e04ec0e-d993-4a02-ab8f-064c683ccaa9,late_arrival,3 day(s) late
+8576,fef984a6-c838-4bac-b21c-14b071035981,late_arrival,2 day(s) late
+8586,1650b9cf-e2ae-4a38-9f7a-dbced8cf5810,duplicate,exact resend
+8587,8e9a8593-e37f-4925-af07-21cf1d108d1d,malformed,invalid_amount
+8588,d1d099cb-957d-4405-8641-838a5dec0d84,late_arrival,2 day(s) late
+8616,749d8ca0-df18-4a57-9066-7a214a415548,malformed,invalid_amount
+8634,6736100e-311c-457b-ac52-40770689f0cb,late_arrival,3 day(s) late
+8642,790c4b0c-341b-419f-8f05-8acfe93f7e4e,late_arrival,3 day(s) late
+8650,d449a6ba-fd33-4dae-b14b-ea5a705a04f5,late_arrival,1 day(s) late
+8665,c8cdc511-c35b-49d2-817f-eec8883174ef,late_arrival,2 day(s) late
+8689,18e4cfc1-8b97-4c8c-8048-9dbaf96e7a39,duplicate,exact resend
+8713,063afea4-591d-4f9d-a2b3-ea69295ee44b,late_arrival,3 day(s) late
+8748,6eb8dfd2-76a0-4f26-a07b-d0186f3bfdf0,duplicate,exact resend
+8755,7645afd1-34a5-4f2d-8bde-9e169e0ec8b5,late_arrival,3 day(s) late
+8761,17d294c7-21b6-4396-97da-2c20e51d42c9,duplicate,exact resend
+8809,faf714e3-ce08-483c-ba3d-34231c24cb0b,late_arrival,3 day(s) late
+8819,34f27716-4b18-4c83-b40d-122dee3a2e70,duplicate,exact resend
+8875,59389991-c117-40f8-853c-e86832766bb5,late_arrival,2 day(s) late
+8900,bb033654-99d5-4e85-bcfc-94743c80ae06,late_arrival,1 day(s) late
+8903,9997d85e-29a9-4471-89fc-4b5a688a544a,duplicate,exact resend
+8970,a08bbb65-47f2-4e28-a50a-69f563e0ca48,late_arrival,3 day(s) late
+9015,0d10262b-0913-4261-a2a0-23e6e86f780e,late_arrival,3 day(s) late
+9038,bc4538c6-eded-4cd4-86ec-81fab54c8332,duplicate,exact resend
+9046,d23b6ead-0c68-47d6-ac7c-e3af9ab3c033,duplicate,exact resend
+9141,cebe625e-0dbb-4ae0-b680-6b6d275a6a1a,late_arrival,1 day(s) late
+9180,61334900-a634-4cc4-a224-20b222a40dd5,late_arrival,2 day(s) late
+9196,e3646b55-cffc-44d7-a013-945b794e58c5,duplicate,exact resend
+9202,12643444-9fe0-422f-b102-0673863b0133,late_arrival,1 day(s) late
+9219,01b25d4e-a089-48a9-9a87-d63e0a762d89,late_arrival,2 day(s) late
+9263,cba29f84-2016-4aba-9864-1a17ccab9278,late_arrival,3 day(s) late
+9292,04892605-f135-4df2-932b-578d06b96958,late_arrival,3 day(s) late
+9317,e6163145-eba4-425f-8aba-d6fd39fda214,duplicate,exact resend
+9318,ee92ade5-154b-41f0-b6f3-d6d33559d3c3,duplicate,exact resend
+9354,0ee75654-0c0a-4f7a-b243-4031535b8834,late_arrival,2 day(s) late
+9359,8c83c941-40c1-457a-a2c1-212a4489e51c,late_arrival,3 day(s) late
+9385,c397cf11-0a72-49d9-b46e-5a107525e52f,late_arrival,1 day(s) late
+9394,ae3251de-59c5-4479-ac9b-8d786f85f950,malformed,missing_transaction_id
+9401,1238b378-69fb-4ff1-ba7f-be72dc46b9d4,late_arrival,2 day(s) late
+9444,9dfddee2-fb4d-435f-86c7-853d59f60c3d,late_arrival,2 day(s) late
+9453,18bf74e7-2e65-470b-8772-a2545eb01644,malformed,invalid_currency
+9475,7a3ab64f-472b-4899-b2ea-02e3f09b3783,malformed,invalid_timestamp
+9488,1f0e02f8-7765-414e-8852-b7100f7f6271,late_arrival,3 day(s) late
+9499,015caa36-0171-4773-a8d7-57853c6f01f1,late_arrival,1 day(s) late
+9511,e25993a4-8daa-4108-ab59-73d1a361ba35,late_arrival,1 day(s) late
+9533,bdec9ee5-3e50-4f0e-9e0f-cc77be6ff66d,duplicate,exact resend
+9546,cdde2b4b-cdeb-4e9d-a648-72f473c8a979,late_arrival,1 day(s) late
+9548,a880b31b-6486-4e70-9173-65146db94344,late_arrival,2 day(s) late
+9592,82cd3bb7-2cbb-41ad-a9a7-e9c35b220804,malformed,invalid_timestamp
+9603,159ba03f-266b-4b3b-871b-168ae36d921a,late_arrival,2 day(s) late
+9642,d5f36cac-70e1-4b89-a90b-2010579fa809,late_arrival,2 day(s) late
+9644,014255e3-47cc-4e6e-86cb-e109815c08cf,malformed,negative_amount
+9675,7bba0c77-38ca-4c95-b823-9f449cc2f263,late_arrival,2 day(s) late
+9720,516a47f3-43e4-4615-a45a-ab40de0f1a59,malformed,unknown_transaction_type
+9726,db4daf70-c7e5-4a99-8532-91aa58da1d7f,malformed,invalid_timestamp
+9784,c2466df2-a6aa-438a-bed9-2bb4f665b584,duplicate,exact resend
+9786,df768258-f3b2-48be-9da8-4951d7f195eb,duplicate,exact resend
+9794,b2ddf7cd-8c4e-49e1-b0d3-aacfedc414c1,late_arrival,1 day(s) late
+9845,4042224a-fa26-4ad4-a23d-b9754a76c7f9,late_arrival,2 day(s) late
+9857,684e1410-3ee5-451c-aafe-8591827e60bf,late_arrival,2 day(s) late
+9869,7b6cea60-2577-4301-98d8-ab1d201ba7b2,late_arrival,3 day(s) late
+9938,f0a0d7b0-d41d-43cd-8123-bce3ae890d71,late_arrival,3 day(s) late
+9946,cf2b10af-803d-4125-844b-d60044cb0792,duplicate,exact resend
+10005,7f5f1871-c9c1-4413-9d35-51604bc06fc7,late_arrival,3 day(s) late
+10075,ef78e684-20ec-43ee-9af0-5dbbc311eb60,duplicate,exact resend
+10078,7cd66147-a7f5-44c0-8965-3ff445db422f,late_arrival,3 day(s) late
+10093,95c06a46-bda0-43d6-87b8-ddc53ccd5464,duplicate,exact resend
+10104,34bf5044-8a8b-4d59-b52b-fe3ec4855478,late_arrival,3 day(s) late
+10113,4fb40b03-19d7-4125-8888-b539c3dad79c,late_arrival,3 day(s) late
+10184,fbcfa430-9f09-49ed-b6ad-8123e6e8dfe9,malformed,invalid_timestamp
+10197,4d8b280e-b1b1-481d-a8ef-2667eacde11c,duplicate,exact resend
+10278,9edac262-8ade-4a06-873e-d7d6122ee3f9,duplicate,exact resend
+10303,e0fd1d56-ee66-44b9-935d-74d4ed4bb18b,late_arrival,2 day(s) late
+10312,8eebea90-bd32-4f2e-9780-6b0740810c96,late_arrival,3 day(s) late
+10316,6a7caddf-5a2f-4d66-ae4d-56e9b5e64d68,duplicate,exact resend
+10317,4f404211-d97e-40bc-86ad-073b47e03dc5,duplicate,exact resend
+10318,7369eed3-54d6-42aa-9707-9aa5d9aaaf07,duplicate,exact resend
+10338,bdec7991-5e43-4d6b-907e-e025fb72ca86,late_arrival,3 day(s) late
+10362,42cd0a2a-43b5-41f7-8a60-5fd928af2f1e,late_arrival,3 day(s) late
+10380,dac22dbe-3862-4553-8d9f-d400971eb34a,late_arrival,2 day(s) late
+10399,a9d8ddc9-7eae-434e-a0e0-4d484353e3f9,late_arrival,3 day(s) late
+10402,49319d19-909b-4482-a188-7fc789f6f7dd,malformed,negative_amount
+10421,fec31631-0947-4821-ac19-eabb3fc6234b,late_arrival,1 day(s) late
+10437,5a555a51-c3ef-423b-a156-6e8b2c4b6350,malformed,invalid_amount
+10447,ce8a30bb-4835-4006-b489-92b235770325,malformed,invalid_timestamp
+10495,11d5d9cf-4b18-497a-8bda-762b37666603,late_arrival,2 day(s) late
+10507,782e7fbb-7ea7-48aa-b1b0-9fb0e41e7802,late_arrival,3 day(s) late
+10509,26e0e8cc-e65a-46d1-a233-cd3a407d698c,late_arrival,3 day(s) late
+10627,027bb29e-4ed2-4484-b01b-a677f351673a,late_arrival,2 day(s) late
+10642,612c05bf-61b1-4fb6-804e-14b5c77c4219,duplicate,exact resend
+10656,6d609426-fabf-48e4-9402-d6187c3c3c11,late_arrival,1 day(s) late
+10671,e6464f90-4d98-45fa-b238-6fd056242c34,duplicate,exact resend
+10686,b4eae619-6e10-47c4-a6a7-9d19851f0e97,late_arrival,1 day(s) late
+10723,76ff8bb6-18f0-4ec5-bd13-a0b7def79fd2,late_arrival,2 day(s) late
+10733,f6316ca0-79ea-4185-8bdc-5fdd7645a064,late_arrival,2 day(s) late
+10742,493f74f2-036b-42a5-8929-91352d99e09e,late_arrival,3 day(s) late
+10766,92ce1dfb-77b8-4eea-99ac-c2970ae8a276,late_arrival,1 day(s) late
+10771,5f569116-bd55-4701-ae0e-1ae12a69f0ef,late_arrival,3 day(s) late
+10805,cd6fca41-7ded-4b21-8de9-e7bff75bf172,late_arrival,3 day(s) late
+10819,c721ca42-a703-4cf5-8b5e-3ad278ec31a3,malformed,missing_transaction_id
+10820,dcbe74b1-e878-48c0-bb70-b6320c68def8,late_arrival,2 day(s) late
+10822,08cbc806-24fc-437b-96c6-f25440bb5167,late_arrival,1 day(s) late
+10843,91d1672b-cde9-40a2-b448-fa109003bcd7,late_arrival,1 day(s) late
+10874,1448d063-eb28-49f2-b7f1-fc950d74afb8,late_arrival,3 day(s) late
+10875,c44e26cd-d44d-4a70-a085-d638a2dbceda,malformed,missing_transaction_id
+10893,e6143d43-9c96-4733-9438-030c23aa7127,late_arrival,3 day(s) late
+10895,c8be3e54-c7ff-46ce-9008-ebb77699ac8e,late_arrival,1 day(s) late
+10942,267f61c9-0151-4ab2-a4ec-26d621eb090b,malformed,negative_amount
+10949,c511831c-d054-4c18-bf90-1d972149fcf1,late_arrival,2 day(s) late
+10955,2c790a61-1557-4b20-b6b7-f25b63246a10,late_arrival,1 day(s) late
+10975,c56a48c4-7caf-435b-9a6c-d03fc78892c7,late_arrival,1 day(s) late
+10984,da8bef92-da83-4014-8cfb-c35683162c6e,late_arrival,3 day(s) late
+10998,19b712e6-0f0f-4ab5-a981-bf1b4bb7eb4c,late_arrival,2 day(s) late
+11003,44e4bb0f-18cf-44c9-b059-ab0e74c7ba21,late_arrival,3 day(s) late
+11024,92ff5d9f-2c48-4eaa-bdf4-6a6ed67cb461,duplicate,exact resend
+11042,77d27b4e-d8df-4c40-ba00-36cd3b8818dd,late_arrival,3 day(s) late
+11051,e5f878a2-beec-45fb-ab31-adac2ad611d7,malformed,missing_account_number
+11116,f52fd94b-707a-49f8-ac28-d3d4e0960102,duplicate,exact resend
+11217,f9d1ca7a-0928-4bbd-b331-ecd2031abd75,late_arrival,2 day(s) late
+11228,25bfe3eb-37fa-43db-9d0c-4501df2ed047,late_arrival,3 day(s) late
+11278,edc5da21-690b-4fa6-91f3-872954078e6a,duplicate,exact resend
+11279,e03b28bf-52c6-4c60-84c4-061cb170ffc6,duplicate,exact resend
+11306,be955f7f-81aa-4069-b710-e5f6e6d60f30,late_arrival,1 day(s) late
+11400,15bec562-f0d4-4396-b898-acb43ddf49e8,malformed,invalid_currency
+11404,4f72a784-bfd2-4195-8664-c916bee29322,late_arrival,2 day(s) late
+11414,9db59d84-83b7-477c-980f-0b44c8debaa2,late_arrival,2 day(s) late
+11515,b099402e-f68f-45d6-a7a4-da1e2423bd68,late_arrival,1 day(s) late
+11574,0851493d-1930-480f-b570-7d141656bdc3,late_arrival,1 day(s) late
+11578,fab7dcc8-8458-4a73-82ae-b9503557aaae,late_arrival,1 day(s) late
+11631,ee3ec79c-ad5a-4af8-82af-50f490939d21,duplicate,exact resend
+11730,955c68cf-5aed-41cc-83b1-52f69f925113,late_arrival,1 day(s) late
+11755,0fb44e05-4d09-4687-9173-fb611ef44334,late_arrival,3 day(s) late
+11773,47c75351-0e06-4c05-804e-65401af864a4,late_arrival,1 day(s) late
+11798,0fc3fa49-d823-43e5-8ffd-d2bb853b4c5d,late_arrival,2 day(s) late
+11812,6b822dfa-0769-4d28-9081-4828d30f83f1,duplicate,exact resend
+11867,05eb2f38-26fa-44a6-8906-35333bbd784f,duplicate,exact resend
+11920,ab89f545-fd12-40c1-a91b-1021a79f2dc5,late_arrival,1 day(s) late
+12103,e83c7103-5f1f-4e94-8115-7ca9cbd12750,late_arrival,1 day(s) late
+12117,705eb186-24db-4f14-811e-e508c27773cc,malformed,missing_account_number
+12118,5622a45a-077b-4c40-8ce5-86d8cda84d91,duplicate,exact resend
+12123,a42f26c2-e042-46d8-8bb7-da71bcfe5c73,late_arrival,1 day(s) late
+12143,a9428ce4-dd64-4123-abf8-59180d015348,malformed,invalid_currency
+12167,e709997d-4778-4fa5-9b3c-7d64ea8458cc,late_arrival,3 day(s) late
+12185,5c8aa84f-b2f0-4cc2-8be1-59cd1117ff3c,late_arrival,2 day(s) late
+12240,d9ccf99e-d50c-4ed4-a513-ad58668a11c6,late_arrival,1 day(s) late
+12242,88310a4a-a8d1-4a51-84db-bbe1f844c65e,duplicate,exact resend
+12243,a2c5e985-3406-4ba5-b281-ce382a78d18f,duplicate,exact resend
+12244,7ceffc32-4aa1-427e-905e-beaff4cb0d63,duplicate,exact resend
+12245,764d5196-dd24-4642-ab35-e9bca8711f29,duplicate,exact resend
+12246,9a68c815-937a-419e-92f2-78e01fa64343,duplicate,exact resend
+12247,3d90687d-59b0-4d64-a61c-f306f010aa28,duplicate,exact resend
+12282,4a9032da-cbb9-424b-9df0-787f773380f5,late_arrival,1 day(s) late
+12323,7894d5f6-8661-4a69-b1dd-030a0b5f98a1,duplicate,exact resend
+12342,71b26e7f-3097-4725-8d25-d37ddc2858ef,malformed,negative_amount
+12344,ea734fba-ed19-49ac-bff8-2ca677228777,late_arrival,3 day(s) late
+12367,4d201af1-084e-4c0c-b486-b079439077ee,malformed,missing_account_number
+12424,98ac1ad3-799d-4339-8653-0811d7b2d424,late_arrival,2 day(s) late
+12491,e9d9b97f-2f04-43c8-9fba-5606963ba989,late_arrival,3 day(s) late
+12533,4a9e00c0-7022-49c8-9b37-e69c1c5bfa36,late_arrival,3 day(s) late
+12550,dc52b7c5-bd4e-47cb-9610-a15049dadcc6,duplicate,exact resend
+12596,a449db10-aa9e-44b6-8b4c-e0b13209369e,late_arrival,3 day(s) late
+12610,4360c741-08ac-44e9-b63a-be121c59f32c,late_arrival,3 day(s) late
+12636,8b9c5ce0-8e7b-4b82-8d68-894c6ca6c917,duplicate,exact resend
+12679,6d3d6bdd-6935-4ffc-8cf9-2ffab4041a7c,malformed,negative_amount
+12681,7a6120c7-dc04-490f-910a-c4d87857aa26,duplicate,exact resend
+12699,942cb719-cf73-41ac-bf43-2979dea054e2,duplicate,exact resend
+12710,39a4dd52-ec2a-4b0e-b83d-33322c24a588,late_arrival,1 day(s) late
+12727,ba05d0d8-d78b-4c0f-ba81-221db6339fa5,duplicate,exact resend
+12733,7d18877b-242d-4400-8e97-1fc6aa0715b6,late_arrival,2 day(s) late
+12744,e9d9b97f-2f04-43c8-9fba-5606963ba989,duplicate,exact resend
+12802,39f6a61e-7833-4ff5-a2f6-21cd79d80986,late_arrival,2 day(s) late
+12863,1d1e27c8-48d3-4b37-b58a-05aa3eba3822,late_arrival,2 day(s) late
+12875,79169a0a-8c87-4231-82c8-d36233c4f15b,late_arrival,2 day(s) late
+12898,fbf801cf-7819-4301-ba74-75d0a1be13bd,late_arrival,1 day(s) late
+12965,6e252dc2-6b6b-4286-87e7-f46d90a95a14,late_arrival,2 day(s) late
+12984,35277a01-08d3-4d44-84c0-e2d6b1ba2fc0,duplicate,exact resend
+12999,66fa6559-65b2-4e6c-a7bc-9de52769e9c3,late_arrival,3 day(s) late
+13011,f0fd1d71-df90-4d14-abe8-01aa19f45fbc,late_arrival,2 day(s) late
+13016,737db0c4-828c-4703-8af7-de354f240524,late_arrival,2 day(s) late
+13108,1bc15167-6d6b-4173-9471-1b7c2498027e,late_arrival,2 day(s) late
+13121,acc7fde5-59f8-4470-8f96-bdfe086ca70f,late_arrival,3 day(s) late
+13144,ee3ab2ab-3822-45b0-a663-d6b183f68416,duplicate,exact resend
+13145,3b7bb805-f412-4b64-8178-4fd9d545c199,duplicate,exact resend
+13165,04e768d3-abe2-4b1d-a098-3501547f5fe7,late_arrival,3 day(s) late
+13281,38544c39-f30f-481b-9435-e2f36da15cf5,duplicate,exact resend
+13285,50eef428-c6dd-4607-8618-49436373744f,late_arrival,1 day(s) late
+13380,f4cacf03-b332-4af7-bde7-4f197fd1678d,malformed,negative_amount
+13384,27334597-01a0-48af-9419-6a61ac312a25,late_arrival,1 day(s) late
+13434,9116f8a4-cb4c-4eb3-b323-9ac249ae20c0,late_arrival,3 day(s) late
+13482,be9671f4-d11e-4802-810c-fee5526ceb5b,late_arrival,2 day(s) late
+13502,acfa54a1-9016-4358-bab7-2ba2dddcc22e,late_arrival,1 day(s) late
+13513,9d4ff55f-f21f-4411-9f19-e69e6476ee38,late_arrival,1 day(s) late
+13541,1036b564-1364-4bc8-8920-ed7ec5f330af,duplicate,exact resend
+13584,28a68e92-dcd5-4d1b-8ea9-0cf5a6a26ab7,malformed,invalid_currency
+13630,544adc85-bcc7-4f2c-a7c5-2ccb0e86d8e3,duplicate,exact resend
+13640,2f87b740-eead-4beb-9068-99ec2bb0f7aa,late_arrival,1 day(s) late
+13642,88b7aa70-f4b0-4462-bc31-f837805fc4d2,late_arrival,2 day(s) late
+13648,cf110e37-1949-4b45-a2a4-3557027e13a7,late_arrival,1 day(s) late
+13651,ed9dbdfd-8fa2-46d4-bd50-1373a70a5017,late_arrival,2 day(s) late
+13683,6c9f6b37-e248-4ac9-9e36-7328d31e7858,malformed,missing_transaction_id
+13698,f5795976-f0db-4a14-b6b1-60766eca384d,late_arrival,1 day(s) late
+13728,36c4e9f8-2d7e-4cc1-bf1c-aa4307e77019,late_arrival,2 day(s) late
+13751,7bb95b82-fd33-46f2-b8ab-52c5bbef9530,duplicate,exact resend
+13771,3a3cd24c-c512-4635-bf05-6c4cf767490e,duplicate,exact resend
+13777,e08b02a5-35ac-4b95-a3eb-7abd39acc433,late_arrival,3 day(s) late
+13803,bc9d40a0-c437-4cf0-9138-522749996852,late_arrival,2 day(s) late
+13805,fa237602-9dc2-48d2-a60d-85beb2827025,duplicate,exact resend
+13810,9b345ad4-10df-47c0-a554-99f72febe0c9,malformed,invalid_timestamp
+13815,e465ae86-b8cd-4f5b-be48-44cd2cfdc3ae,late_arrival,2 day(s) late
+13897,4f58183d-9c9e-4a76-9926-4a30837c73d5,malformed,missing_account_number
+13972,e778e689-45c0-4083-a218-0c2fd9b78b13,late_arrival,3 day(s) late
+13975,2d385a79-13ad-47f1-b967-d72699f35753,late_arrival,1 day(s) late
+14004,5b43e9fa-79ee-4f59-8c60-6825832b086f,late_arrival,3 day(s) late
+14036,53175039-1dbe-48bc-8749-6621165eb5db,late_arrival,2 day(s) late
+14057,147e9620-ab76-4682-b527-0d0c23a55756,duplicate,exact resend
+14058,dabb2cf4-8534-4aeb-82be-77640cb189f0,duplicate,exact resend
+14059,db3342f0-4c34-4d91-97e5-7e734931f66f,duplicate,exact resend
+14060,fd8f81c6-b2c2-4ea3-a01c-116979c16ead,duplicate,exact resend
+14061,e32d929b-8782-4f1d-b26f-23238dc15583,duplicate,exact resend
+14134,2179489f-027e-4ded-b783-7e147cef30a0,late_arrival,2 day(s) late
+14182,e94909b1-75f0-4454-abc4-644e382e3462,malformed,missing_transaction_id
+14239,dc5d1c14-07c7-48d4-9910-88c07b68a8bc,late_arrival,3 day(s) late
+14323,e3b3ee08-eeba-41c1-890f-12b63a53959f,late_arrival,2 day(s) late
+14324,ec886f43-b4d2-44ab-ad2e-b6794d288d32,late_arrival,1 day(s) late
+14330,a9723a6c-ac98-44fb-abdf-68abe08f11a5,malformed,invalid_currency
+14432,5e9a4560-53fb-4d89-8b1e-6809f64eba04,late_arrival,1 day(s) late
+14453,b47bad64-0108-4b38-83d8-8a298ba267f8,late_arrival,3 day(s) late
+14550,d9c8515b-a8da-4212-abb2-ca1f921c4a7e,late_arrival,3 day(s) late
+14607,2dfb21e4-85e5-480b-a0a7-7593e3b4ed15,late_arrival,1 day(s) late
+14621,e1d4d424-cc9f-4787-88f7-cf83e77ce85e,duplicate,exact resend
+14646,25915144-9583-4a5b-8a33-389282ff5908,malformed,missing_transaction_id
+14678,8c79cb96-2cf7-4814-9442-efbe78c27cc9,late_arrival,3 day(s) late
+14695,e70df1b4-7421-48d3-b7bc-b3158f775481,late_arrival,3 day(s) late
+14785,7e4211b0-1576-4620-acd0-6a46721c981f,duplicate,exact resend
+14801,a2e412b4-39dd-4380-a9b9-62c2f8cdfcc3,late_arrival,1 day(s) late
+14861,e7a98bd7-1d4f-4c37-a2e7-67e8e5a70401,late_arrival,2 day(s) late
+14904,cd039ffa-c862-428c-96bc-7029691097fe,late_arrival,2 day(s) late
+14917,92788efb-8fb3-4a37-97e9-aa6a048fa454,late_arrival,3 day(s) late
+14985,9cff8479-403e-4b91-afb9-744a407c04c8,duplicate,exact resend
+14986,82929002-3a39-4d2e-a309-a513c29555a9,duplicate,exact resend
+14987,87f69d7b-5bdd-4e96-b8d1-e48f95ca16b3,duplicate,exact resend
+15052,7e19187f-09ff-4488-b470-77e81cceb1bf,late_arrival,3 day(s) late
+15070,b9f4fa8e-293c-4965-b5a3-8089df8a0060,late_arrival,3 day(s) late
+15127,a1101f62-29d5-4626-bdad-70f559438758,late_arrival,3 day(s) late
+15129,b122c76b-1411-485f-a5ec-4c85fadb0753,malformed,negative_amount
+15132,20bcb6dc-6d42-4fa8-b136-e9cb4f521bd9,malformed,unknown_transaction_type
+15181,bd875253-f727-44fd-898a-65ebfb10a838,duplicate,exact resend
+15290,a01a1c85-0ec5-4a5b-866e-589b7dbdfae5,late_arrival,3 day(s) late
+15295,b9f4fa8e-293c-4965-b5a3-8089df8a0060,duplicate,exact resend
+15336,f9393935-1dea-4139-b93f-216ca1e57e0e,late_arrival,1 day(s) late
+15405,7bfa61e0-5aa4-4799-9247-5752378b5b85,duplicate,exact resend
+15453,c7a12f12-ffd9-4e51-bd50-eadc64026fec,late_arrival,1 day(s) late
+15480,bea52963-dc7e-4ea1-b57e-f6301e1d15c4,malformed,invalid_timestamp
+15530,dc95a21e-f28c-48eb-9b35-d02c99d6f5ba,malformed,missing_transaction_id
+15559,3cf0e2d0-8d3c-4e33-be7a-4ca1d4dde48d,duplicate,exact resend
+15564,f5176ee8-208b-4d50-b6b7-0cd8e8f55b56,duplicate,exact resend
+15576,4fc6d20d-ad46-4e0b-b9df-c42cce714b74,malformed,missing_account_number
+15630,28375544-fbf5-4455-a6aa-645155508cd8,malformed,invalid_amount
+15633,1575e41a-e745-4f11-b211-60a9204d5bd4,late_arrival,3 day(s) late
+15635,a1811a19-a9e4-4896-b23f-90904fd6e062,malformed,negative_amount
+15670,2f5c6e52-2ecf-4b97-98e5-c7861b9a1fd2,duplicate,exact resend
+15684,5aa6d345-bd69-4bc5-a33b-44e60ffd9301,duplicate,exact resend
+15687,3ea3c7b3-4897-46b4-ab35-375bc925643b,late_arrival,3 day(s) late
+15696,25404d76-9ff7-47d4-8ea7-ea9de8cfa6ae,duplicate,exact resend
+15702,a8785e45-e833-4dbc-a799-e297afbff10e,duplicate,exact resend
+15736,a75a75db-0c4d-4c3f-81ee-cd3a5e0a5474,late_arrival,3 day(s) late
+15846,79484b11-0fbb-4acd-9cb7-5aaa668cdf62,late_arrival,3 day(s) late
+15852,f6044b3a-f512-400b-bb77-cd885fd83c4a,late_arrival,3 day(s) late
+15854,eb867144-0e09-414d-b657-66d074bec5c8,duplicate,exact resend
+15878,8d2e5884-7c83-4299-99eb-07018c91c1f6,duplicate,exact resend
+15892,3f30c2ff-440c-4d25-a2ce-8111af6a0de2,late_arrival,2 day(s) late
+15906,29dcaac2-9949-4eb8-af2f-80dff811ddf3,late_arrival,2 day(s) late
+15916,b7f3c520-e641-475b-9917-76d69334dc52,late_arrival,1 day(s) late
+15925,303966d1-2340-4a1c-b158-286242e461ad,late_arrival,2 day(s) late
+15954,4f017b70-df38-489e-a384-998ed2cfb961,late_arrival,2 day(s) late
+16073,d3f617d1-390e-4384-89f3-5d330437dc95,late_arrival,3 day(s) late
+16105,2c52cb06-98f8-4ef1-bee3-b6e2e7150698,malformed,unknown_transaction_type
+16153,62cb2983-c56f-469c-bd71-8ecc58a59e55,duplicate,exact resend
+16198,9c0037ec-1549-4dfe-97b3-eb1dbecca0f7,late_arrival,3 day(s) late
+16203,8a621ee0-b1cb-4241-860d-5bddff6002a5,late_arrival,1 day(s) late
+16226,6359dc73-21e5-4971-939d-4541716fcfdf,malformed,unknown_transaction_type
+16287,1002a5db-fa65-42cc-9612-151bfa2940c9,late_arrival,1 day(s) late
+16330,5ef7e359-884d-44ae-82e1-8277d685de85,malformed,missing_transaction_id
+16344,06908e3d-6813-447c-9acc-859bd84a97c2,late_arrival,1 day(s) late
+16372,a23e6c75-5377-4af9-b974-0ce159b9410e,late_arrival,3 day(s) late
+16467,07f81a0f-6769-46c1-901b-706d17da8cc3,duplicate,exact resend
+16486,0a012226-936c-486f-a507-c0ec53a589ca,malformed,invalid_currency
+16538,6c92f986-505e-46e9-b159-34d1023e20e5,late_arrival,1 day(s) late
+16559,75fbc517-5594-49a9-a444-bca1d2d790da,duplicate,exact resend
+16574,5a4a15f8-86a4-4bbc-ad9e-c254ea057acf,malformed,negative_amount
+16582,b71857ad-4bbc-407d-b695-be04964b97e5,late_arrival,2 day(s) late
+16585,ecbc81cd-eeec-419f-9650-541ecf06be07,duplicate,exact resend
+16591,7cf7f251-0db8-46cb-a713-a46d516c177f,late_arrival,2 day(s) late
+16667,47784f11-fa48-4951-ae0a-51c97798acae,late_arrival,2 day(s) late
+16673,cba2f762-4bf5-4318-b803-85dbe02b82ab,duplicate,exact resend
+16721,2099d058-ce8a-4a62-ae70-4f582620944f,duplicate,exact resend
+16771,1abf28f8-9652-4cd0-aa9b-f99e5931a477,late_arrival,2 day(s) late
+16858,fe17e52e-66d7-4cfe-8ba1-1411474d8e05,late_arrival,2 day(s) late
+16861,5c6ce1fe-6450-43fb-b651-7525474a8c39,late_arrival,3 day(s) late
+16883,253642c1-2804-4308-a3fd-473542675137,late_arrival,1 day(s) late
+16910,4cdaf95e-8a5e-4919-8086-c87aa8a589e1,late_arrival,1 day(s) late
+16916,08a77669-9d0e-4cae-97fc-64739343d883,late_arrival,1 day(s) late
+16930,b3605881-2b2c-4676-8dac-285bb56d7b2a,duplicate,exact resend
+17018,81af25aa-cf2d-4ba3-91a0-a6a0cbfecd7a,malformed,invalid_currency
+17040,e0427fc4-369c-4465-a83b-749dbf233268,late_arrival,2 day(s) late
+17098,7e8314b5-2562-49ea-864f-0f62985b39e3,late_arrival,2 day(s) late
+17121,350a70f1-bb30-49f2-8129-ee9df8f34314,duplicate,exact resend
+17123,b5e87dd2-793f-4e70-937a-4fb3f0507e1a,duplicate,exact resend
+17126,54b0267c-f97d-4da5-8979-deaa9c5d0a3f,late_arrival,2 day(s) late
+17134,1e95ad66-b370-4327-96a4-573f23d8d9fe,late_arrival,2 day(s) late
+17137,a0bb16eb-4b4e-4694-a682-7c4026ec05a4,late_arrival,1 day(s) late
+17155,49fb0b50-a4fe-46e1-92df-7a7b45852b50,late_arrival,1 day(s) late
+17186,94d974b2-2d85-45fb-aaa7-d17cea0cf371,malformed,invalid_currency
+17256,a6a12f9b-c344-4667-90e5-33bb34b1b763,malformed,invalid_currency
+17300,312b3bb3-ce0e-490f-9ba2-a07b0474f36f,late_arrival,1 day(s) late
+17344,cd68b0cf-f4ae-40ca-b217-316e8cd1d453,late_arrival,2 day(s) late
+17377,9b20c4fe-88e6-489f-8785-21dd257536ba,late_arrival,2 day(s) late
+17380,6ebf0347-44ed-4ff0-a1a2-32682d7d659f,late_arrival,1 day(s) late
+17396,d9110cb1-7875-4112-9011-2709d36d0ea1,malformed,negative_amount
+17431,679500bb-cc67-427a-86f5-705dc8e5d89f,duplicate,exact resend
+17464,bb06e18b-9f4c-4ac2-9aad-33416ae1ee79,late_arrival,2 day(s) late
+17466,550d5c56-9546-468a-be03-e7288c689ac6,late_arrival,2 day(s) late
+17478,2b17229c-122b-4b4b-a333-1b85c9e828af,duplicate,exact resend
+17498,9b2cb421-2be0-4c94-867a-200039109195,malformed,invalid_amount
+17520,2d45f50b-ca39-4df3-9eb5-757ecfbaa5a0,malformed,invalid_amount
+17525,a1114e65-c632-4c68-bd3b-dd1142598790,late_arrival,3 day(s) late
+17531,14d2d477-af90-4b3f-8ce1-6d94a7cb11f1,duplicate,exact resend
+17596,3836fc85-29f8-45d0-9c11-95cdd8921d01,duplicate,exact resend
+17620,c50bf4bf-b2e4-412b-a305-a2b50e4b778e,duplicate,exact resend
+17626,71a26be8-bd93-4517-b67d-3fef47bfc46a,late_arrival,1 day(s) late
+17642,7aa10b48-747c-47e5-b662-68a9e2e01fbb,duplicate,exact resend
+17681,13acb286-a9b7-4cf6-8ac9-45eb11950ad0,duplicate,exact resend
+17685,aa8f0d52-7813-42a0-8e62-99cbd3c81655,late_arrival,2 day(s) late
+17693,b36162b8-ae93-4a83-befb-37a973658995,late_arrival,1 day(s) late
+17746,72dd1f29-4f1b-49af-bcb2-ee2016f3803f,late_arrival,2 day(s) late
+17758,2a527862-fde1-4af0-9788-6d763b190050,late_arrival,3 day(s) late
+17759,eb038961-9d3e-4722-87d3-cdc38e901985,late_arrival,2 day(s) late
+17768,5fe815c9-3976-4f76-aa7a-9067ecaa5a22,late_arrival,2 day(s) late
+17783,13aeed83-9841-4b9c-b189-d0e4a1e3aa00,late_arrival,3 day(s) late
+17795,075181e3-146e-4829-8160-2685434ffcb6,late_arrival,1 day(s) late
+17815,98b1b4b6-bda6-4cc6-bd2e-6080e9e7f4ff,late_arrival,1 day(s) late
+17837,9b20c4fe-88e6-489f-8785-21dd257536ba,duplicate,exact resend
+17846,bfb8918e-9251-4d73-9bba-bcd4b2c606a0,late_arrival,3 day(s) late
+17859,4d21470c-2578-4d27-b648-7d88fd84a08b,duplicate,exact resend
+17860,fae78a8d-0335-4e27-90a1-0ccfea49e220,duplicate,exact resend
+17861,32624c15-ac4f-45f9-9222-3792014d6721,duplicate,exact resend
+17896,f54cce1a-2d0c-41ea-b28e-60150cc094ce,malformed,unknown_transaction_type
+17899,5fcb8ff2-db79-4af1-8d2a-46ae57cdfdfa,late_arrival,2 day(s) late
+17917,ba0f5826-34d6-444d-aba3-145b370bf593,duplicate,exact resend
+17931,e71d5e5b-67f2-47a5-bd6f-e73ac2d5f248,late_arrival,3 day(s) late
+18002,e6e3ad1f-7b64-498a-b749-7e0ddfb10845,late_arrival,1 day(s) late
+18017,8d5c2d8d-33af-4dd4-830f-361c6e604c46,malformed,invalid_timestamp
+18100,85f3cd47-24b7-43ad-ad45-72d0cdcce63f,late_arrival,3 day(s) late
+18146,c5ec68a4-661e-4685-968c-30de8c7e01e1,late_arrival,1 day(s) late
+18227,bfdd6398-e64f-4c99-bffc-8ec03e8199a6,malformed,missing_account_number
+18253,97ee567d-994a-4876-b219-582a03f5cac5,late_arrival,2 day(s) late
+18261,dadf2ef9-cd6a-48a6-94d5-74896f4f0f75,late_arrival,1 day(s) late
+18315,613e7e15-4e53-4af0-a4eb-379efb69d942,late_arrival,3 day(s) late
+18319,18af5cb3-9c89-490c-a1d3-0a619f43adf3,duplicate,exact resend
+18365,ca856172-5563-4d33-b6c7-c027f852a38f,late_arrival,2 day(s) late
+18386,4983b6fc-ab98-4086-9fe0-c8474dbc4c6d,late_arrival,1 day(s) late
+18392,5514b9f8-4998-4fef-b894-83e840833372,duplicate,exact resend
+18402,36b14779-3a35-4175-91c1-f61025262c48,late_arrival,1 day(s) late
+18429,b5bb0107-449f-4f0c-a093-110c838f9871,late_arrival,1 day(s) late
+18433,d3a607c8-310d-48e2-9f3e-92b13021ad7d,late_arrival,1 day(s) late
+18447,b819e9a9-8342-4bc6-96f9-84b3aa91ba6f,duplicate,exact resend
+18498,b9f7100b-7ee8-4215-82d6-5395b29fe611,late_arrival,3 day(s) late
+18533,8291f4ce-ebb1-456c-9a86-1a4072851c2e,late_arrival,3 day(s) late
+18541,1328349a-a1eb-4176-9cda-01750379de1e,late_arrival,1 day(s) late
+18567,a109738c-c56b-4020-9fa0-ba63fa7def36,late_arrival,3 day(s) late
+18573,7cee3e43-2e2d-47be-93e6-26cdb5cfd66d,late_arrival,3 day(s) late
+18613,12ef39ca-8d32-4358-8dae-5ac67e0d11af,late_arrival,1 day(s) late
+18657,06919521-5fd7-4d6a-8286-4b4f74f01d0e,duplicate,exact resend
+18659,0b6cf38e-bb71-4cee-b041-79dae262e092,late_arrival,3 day(s) late
+18668,757f05f0-0bbf-493a-8b63-a27107d36346,late_arrival,3 day(s) late
+18671,9b62e215-ec67-434a-806c-9f41be31feaf,duplicate,exact resend
+18688,a40e5241-e908-43b7-9b98-af45d81dac06,malformed,negative_amount
+18708,c6a02d08-e6c4-4fa1-a7d0-fdc946bd8b7d,duplicate,exact resend
+18716,60545e9f-4b06-4166-9c2a-ccf72ae8f9ce,duplicate,exact resend
+18717,d7fef9cf-60bd-403e-99c8-2895c1b37d84,duplicate,exact resend
+18736,f0e36e27-a34f-4959-94bf-969530815e91,late_arrival,2 day(s) late
+18800,bf57e180-eaef-49d5-88c6-6921ceba9327,late_arrival,3 day(s) late
+18804,d9f9fc14-1658-4e70-b7ab-2b52ae6593d5,late_arrival,3 day(s) late
+18807,f0ae5701-86a4-408a-b9a1-d3496506ef8b,late_arrival,1 day(s) late
+18808,4e10091b-6df6-4298-a947-e4b1be4b1763,late_arrival,1 day(s) late
+18847,3c788b48-fa2e-4ba6-83bf-1f2d5834d46d,late_arrival,3 day(s) late
+19037,da95f206-ae79-4be9-b30c-518a57d85093,late_arrival,1 day(s) late
+19054,d96707fb-ab9e-4c5b-bc67-5a7d6f5e285a,malformed,unknown_transaction_type
+19100,2543d61a-e822-441d-b7f7-13c2ce06db05,late_arrival,2 day(s) late
+19115,64d506f0-a62a-4d9c-9082-bfee0a92ce54,late_arrival,1 day(s) late
+19122,dfad6a01-c481-4650-8f7e-e8a074ab1feb,late_arrival,1 day(s) late
+19140,33e3ac5f-f63e-4407-b54c-af281f5bf1b9,late_arrival,2 day(s) late
+19192,9e9445c6-1a56-481d-87d0-87c9d28f9dba,late_arrival,3 day(s) late
+19235,3410aca1-8705-405a-b37b-32ff794eb57a,duplicate,exact resend
+19280,fa1ec8af-7aad-4be9-823d-4dc8503661fb,late_arrival,3 day(s) late
+19292,7d58f08f-6e56-430c-b22e-94b0efaf1401,late_arrival,1 day(s) late
+19295,b2b1a573-9cdf-418a-89a8-91ab060ce647,duplicate,exact resend
+19355,2e7af1ca-e921-4117-b532-54bb0dca5c92,late_arrival,2 day(s) late
+19376,dc1d7d20-9760-42dc-8660-5217f1b314b6,duplicate,exact resend
+19396,2a0a60db-70ff-478e-adf2-1c70545b45bd,late_arrival,2 day(s) late
+19416,d4ab96a7-826b-4f7d-a807-bdee2ccbfdf5,late_arrival,1 day(s) late
+19459,4c49c6ed-d9cf-4c49-9a28-7a886cc9ea5f,malformed,unknown_transaction_type
+19498,0876b7e8-25f1-425e-9d08-e29f44b12960,late_arrival,3 day(s) late
+19518,a8a98fbb-31f7-439c-aca7-ff641e500d28,late_arrival,3 day(s) late
+19525,7214a24b-309e-4397-bccb-9edf143e3c43,duplicate,exact resend
+19531,98277d78-77dc-461a-b037-577f697c7c53,late_arrival,2 day(s) late
+19566,1beb9f1d-26eb-4048-ab6e-43f86bbb0fe7,duplicate,exact resend
+19572,5757cd5c-6f32-45db-86d4-8bb14e52ee04,late_arrival,1 day(s) late
+19595,87710e11-7441-4dff-920d-aee5073d04a7,late_arrival,3 day(s) late
+19613,e50ecad6-b77b-4b04-9140-5368de5f395f,late_arrival,2 day(s) late
+19660,c313e3f1-b4af-4e5c-9ea1-af3273e6db5b,duplicate,exact resend
+19661,49d95bed-95f9-43d6-bfc0-90efc5e21b5d,duplicate,exact resend
+19662,7a59ff77-16fe-4c9f-9404-fdc0bea03e5f,duplicate,exact resend
+19663,7ddc5945-7a85-4427-aff1-0f9c9aa4105c,duplicate,exact resend
+19695,30eb7cbd-f63a-43aa-a2da-902c6e31b8fd,late_arrival,3 day(s) late
+19742,3f425c06-48d8-4385-afa0-946f7a893265,late_arrival,1 day(s) late
+19857,0d280410-25d4-4abb-8857-5780311405d6,malformed,invalid_timestamp
+19889,cf46f57b-e421-4d4f-995b-f729d0467216,late_arrival,3 day(s) late
+19942,2d193360-1c31-4eaf-aec7-0b08aa03f184,late_arrival,2 day(s) late
+19998,88a3c680-76b8-4731-8cf0-ef621e623b7f,late_arrival,3 day(s) late
+20064,bd99438c-f23d-4187-bd58-a8f809515dc5,late_arrival,2 day(s) late
+20126,08f35877-895d-4913-adea-4487357b5c05,late_arrival,3 day(s) late
+20157,451a5c7c-8822-46e6-856e-6bc7f7038064,duplicate,exact resend
+20186,3c11df09-f1e2-47c8-a37a-de4c4f6637be,duplicate,exact resend
+20188,fb9c886c-c7ce-4e6f-8f7f-939b8194e60a,late_arrival,2 day(s) late
+20210,7503460f-5ba7-49f0-b42c-fb57ddab6ddf,duplicate,exact resend
+20214,67e3c30e-cb31-4ce2-9f9b-8831dab5befb,late_arrival,2 day(s) late
+20216,f06600e5-6d97-4444-a42d-50de7ebf8e84,late_arrival,3 day(s) late
+20361,510e2bcf-9493-47b2-b3fc-2e3e9f1c2ff2,duplicate,exact resend
+20368,ad5cc9c5-8e20-4aa2-b54b-f627335ed9b6,duplicate,exact resend
+20373,65fac32b-4024-45fa-9f87-ee512d896034,late_arrival,2 day(s) late
+20404,2b65a527-16c0-441c-a011-49d639f2a99d,malformed,invalid_amount
+20405,3334db34-bde3-4c06-9bd5-fd214aa4ec17,late_arrival,1 day(s) late
+20409,eb639a27-a6b3-4821-9188-02c6e6703748,late_arrival,2 day(s) late
+20463,7e96c1ec-3bb5-4237-85d5-9f6a3b3035e8,malformed,invalid_currency
+20491,d8819f5c-8cfb-4c6c-9886-1aa539e707cd,duplicate,exact resend
+20539,fa5e1141-d6d8-4462-82d0-14bac6efe3eb,late_arrival,2 day(s) late
+20550,2fdbab1a-b4dc-4661-a12e-227d244985ca,late_arrival,3 day(s) late
+20555,a7ed3b7c-7505-4f00-a0a7-fd8e848608da,late_arrival,3 day(s) late
+20571,8d2e9f87-9b2b-4e12-8655-feb3a8fd49e4,late_arrival,3 day(s) late
+20593,312c4c6e-4708-405b-b0ee-642e9bf11121,late_arrival,3 day(s) late
+20607,17e560e0-43ca-43b6-94a5-f4d27f1c1da9,duplicate,exact resend
+20619,86f55bdb-c61c-4e45-bda7-81a9ede9fb61,late_arrival,3 day(s) late
+20635,7afbe3dd-f96d-4729-b23d-e75759f5bdee,duplicate,exact resend
+20642,dd9290c0-6d4c-4d67-b3e2-0ccd0930a696,duplicate,exact resend
+20643,43a7ffc6-d3fc-4ac3-b4b3-238e3fb055c6,duplicate,exact resend
+20644,f8d575a6-78fa-4857-98d0-61328395ae55,duplicate,exact resend
+20655,a847e7fa-7e42-4e0d-a642-a605c6996a92,late_arrival,2 day(s) late
+20712,d99c4901-c297-43c2-9aaf-11ee784ef28d,late_arrival,1 day(s) late
+20715,806bbc2e-d490-4a98-ae83-9f169654c9c7,late_arrival,2 day(s) late
+20718,23261bad-2d43-4e17-a0b3-f75c59d450f0,malformed,invalid_timestamp
+20757,7a491cc8-9652-408c-bbbf-a128fa073004,late_arrival,3 day(s) late
+20808,6111900c-2d1c-43ac-b939-46ed2c905ecf,malformed,invalid_timestamp
+20841,f8a3fc98-9995-45db-8511-ba53b6cd30d8,duplicate,exact resend
+20844,0e892fd5-dc50-4bb1-ac3a-daa8ae18379d,late_arrival,1 day(s) late
+20889,29a90657-7acc-4d90-8395-5bd132c5a54b,malformed,missing_account_number
+21050,6a5eca9b-a816-4329-a8c2-16543afba67f,late_arrival,2 day(s) late
+21065,63bbe8e3-ca3d-4dfc-8f15-b8e190df7142,late_arrival,3 day(s) late
+21144,954525cf-94b2-4fe9-af3f-40efc929b163,duplicate,exact resend
+21193,042f40b6-4f58-4dd1-a3f9-847c2353232e,duplicate,exact resend
+21251,48b8a046-fce3-48c6-979a-8a397b8b5f05,duplicate,exact resend
+21279,4b02e855-58b4-42bc-8c6c-068021df595d,duplicate,exact resend
+21321,c5a0526d-6c23-4c32-9b71-5489b93fa50b,duplicate,exact resend
+21360,8368b859-4193-455b-a280-b6e88b9833a1,malformed,invalid_timestamp
+21545,7245772c-1ac3-446d-8ea0-1c033c9b7472,duplicate,exact resend
+21566,289241fe-ff10-40a0-b538-c99a26869116,duplicate,exact resend
+21586,17102d9c-e1f9-459a-8a7f-ecf89f3133fb,duplicate,exact resend
+21628,19e436c7-b055-49a3-b73e-6d59f91ab4b1,malformed,unknown_transaction_type
+21807,b0775884-1e1a-4664-bc62-c2b4d31b09cc,malformed,negative_amount
+21821,5aac0e02-866b-424d-90da-2956fa115a81,malformed,invalid_currency
+21824,8701420b-2c5b-4b17-a4b3-f5d944201560,duplicate,exact resend
+21918,b0baa4d9-cc22-453a-8b39-cd2421fd4588,late_arrival,1 day(s) late
+21984,f322a067-b4e3-4c1a-8ba2-b378fdf6ae65,duplicate,exact resend
+22014,066a7795-1722-4d99-b6ec-11b05f8cf09c,duplicate,exact resend
+22028,85d3ec88-53e4-4385-bbf3-0a277ff5d6db,duplicate,exact resend
+22084,9cb1df0b-1186-4c58-bd79-054064af5225,malformed,invalid_timestamp
+22146,33a7f089-9ec1-4c30-aa39-061a727f2fdf,duplicate,exact resend
+22150,773f7632-815a-48f5-9964-3d8767c72548,duplicate,exact resend
+22222,3ee873d8-7d7b-413c-9b55-04bc2efcc160,duplicate,exact resend
+22275,f1e0c035-bda9-4e63-8f80-e636c2e92174,duplicate,exact resend
+22321,11dc09b6-cbc2-4340-9152-468f7f4a47c3,late_arrival,2 day(s) late
+22335,2d546ba1-5091-4cfb-a456-0f01cfe834fb,duplicate,exact resend
+22400,78f3d998-5bd4-4a46-bfb8-3bb81ae0f8e1,duplicate,exact resend
+22524,4d556885-4487-4b44-a2b9-32d3f7b91e94,duplicate,exact resend
+22533,34c30153-8d81-4566-889c-aab41293e815,duplicate,exact resend
+22637,4516b110-f6d7-4ccd-95db-1eada3f8c023,duplicate,exact resend
+22676,825d9075-9bcc-4372-af16-b4601a1d6bd1,duplicate,exact resend
+22704,5d0d99bd-ac51-4475-aabb-3028411237b6,malformed,missing_account_number
+22762,84fd733e-90d1-46f1-98df-b135a7a77ddb,late_arrival,1 day(s) late
+22840,f7110d46-5998-4aa4-9180-f7742d1f2a02,late_arrival,3 day(s) late
+22855,af8438e5-2dc9-4ea3-9bd9-ff194db89145,duplicate,exact resend
+22924,b4c2e2d7-c1ff-4824-b5f8-e7d85b6b666f,duplicate,exact resend
+22942,efc0c2ba-87f9-4470-8931-9839ffba000d,duplicate,exact resend
+22948,02f09a60-c7a3-4487-b723-4b418411b33b,malformed,missing_transaction_id
+22982,06414cd8-fb71-4750-b483-b99928c1c74e,late_arrival,1 day(s) late
+23004,fdeb493d-6775-4fa3-aff6-d6c0ff72c009,duplicate,exact resend
+23040,76e08e07-94e0-4e23-90d5-a587806081a3,late_arrival,3 day(s) late
+23046,8fb2bbf9-881e-47cd-9335-46ce89c6e63a,duplicate,exact resend
+23121,954a9c69-985c-4549-ae7d-ff7242609290,late_arrival,1 day(s) late
+23141,0ef9437e-1017-4b3e-a7b1-05d35b47665d,late_arrival,1 day(s) late
+23153,d4ebe003-2183-48dc-bbeb-80551d4f1402,duplicate,exact resend
+23190,abc53758-8f19-461d-9577-66a2dcc8ee87,duplicate,exact resend
+23306,a7236b57-262f-4e27-91be-9e43ea80ee7c,duplicate,exact resend
+23309,7c1150a3-669a-4fcf-abce-225a05788d4f,malformed,invalid_amount
+23357,5250cec1-7231-496d-8adb-ca09058952b1,duplicate,exact resend
+23404,618a110c-7a7d-436e-952f-d0cf749220a7,duplicate,exact resend
+23412,aaca6ec9-009a-4b2a-8d7a-08fcbcc5f5cd,duplicate,exact resend
+23434,4629fc08-c6d0-4982-90d0-ff12545f73f4,malformed,invalid_amount
+23477,33fae232-b845-4bd2-831b-e0b60d6f8e75,duplicate,exact resend
+23546,d46070c7-c786-4033-8b10-19ffec609d81,malformed,invalid_timestamp
+23624,677a6401-c97f-409d-9863-d0718c0d3725,duplicate,exact resend
+23666,e95d6306-fa84-4e5b-8ae5-8606886c1a7c,duplicate,exact resend
+23671,ae7ecda9-b403-4690-a31b-a21e636e3332,duplicate,exact resend
+23747,08c2c7df-bd09-4f07-bdc7-532737d61248,duplicate,exact resend
+23755,225c91c8-bc1a-4dbe-bb39-6d520573fd3a,malformed,invalid_currency
+23859,c6265a6d-b45a-430f-abdb-cabe32e59d32,late_arrival,3 day(s) late
+23894,09d44d6a-38ab-4761-ad8e-a9615b6e58a9,duplicate,exact resend
+23969,47b634a4-013b-40db-a43f-18235f4949a2,late_arrival,1 day(s) late
+23985,23ada9cf-1f74-48f0-9dd3-cdc5ef6191b0,duplicate,exact resend
+24060,5efa4829-090d-41a8-87d5-2361a370c4b2,duplicate,exact resend
+24096,ff79b035-8548-49ce-a0e1-eac589f5cbe0,late_arrival,2 day(s) late
+24120,82032c0a-7b42-4fdb-bfb4-ac6fd9489dd8,malformed,negative_amount
+24194,58e55a35-eee0-4bf1-97be-838834d40e8b,duplicate,exact resend
+24214,5f7e9c1e-66f0-4875-8363-8563e8b49caf,duplicate,exact resend
+24221,627408fc-a2ff-4739-b7fc-42358ef8e228,duplicate,exact resend
+24295,853d19f0-2b3e-46bc-b230-ee1fb93c889d,late_arrival,1 day(s) late
+24342,5799ef28-b348-4c5d-9eae-f1f7c705d231,malformed,missing_account_number
+24352,13773a83-9923-44eb-b942-1f2e4e3d859a,duplicate,exact resend
+24357,abc95dc0-7742-4c5c-b1dc-b0098052a91d,duplicate,exact resend
+24429,126f6b3e-dafd-4900-9a40-f8bac89c1502,duplicate,exact resend
+24482,0cffe07f-5b33-48c2-ac10-9881ff78852f,malformed,missing_account_number
+24531,db598ff1-3a32-4844-b95b-cfe0ff3ceb60,duplicate,exact resend
+24642,2bd23083-44de-46b0-8fad-c96400a66c06,malformed,unknown_transaction_type
+24703,500f7ea1-45d2-4b08-a2a3-21e97f39ac90,malformed,missing_account_number
+24753,6ec0f960-2913-4a1c-b635-71689dce3a29,duplicate,exact resend
+24829,54392621-d8d5-411f-9ef2-6fa7399dac7d,duplicate,exact resend
+25018,f737cefb-a1bc-4843-8438-2ca8d40462cd,duplicate,exact resend
+25024,a64611e9-2f89-4aa1-a2fe-ffae8299bcbe,late_arrival,1 day(s) late
+25034,b523fd5a-66a2-407b-897c-1862253377b0,duplicate,exact resend
+25063,412d4c4f-5389-4a35-8908-95b514dbec4b,duplicate,exact resend
+25153,38c060a8-376e-4d75-8e90-01b9d8ca9ef0,late_arrival,2 day(s) late
+25201,eda7d549-ccbf-4593-8c28-148347330efc,malformed,negative_amount
+25264,4cda9331-ca68-480c-a48e-c7e63029abdf,late_arrival,3 day(s) late
+25399,f67d5de1-a5e3-4715-bbf8-6f35d1204cba,malformed,invalid_currency
+25416,d1e3088e-4448-4dcf-bd50-4629d27e5283,malformed,unknown_transaction_type
+25501,303c3796-47f1-4e20-8703-fe2ebabecfca,late_arrival,2 day(s) late
+25528,85d4ee85-a40e-455c-b913-2259a0667b4b,duplicate,exact resend
+25560,5103379b-d646-4c4e-95f2-1ce5359467f2,duplicate,exact resend
+25589,bcebb147-f0c7-4fd8-8c8e-2bb58a7b629b,late_arrival,2 day(s) late
+25618,79647324-b01c-43d6-be7b-03fbc0435fe3,duplicate,exact resend
+25619,98a02b47-e298-4163-ada5-09c8b716ae9f,duplicate,exact resend
+25620,8cc8863e-3638-4005-ab08-42d6c7b31c5f,duplicate,exact resend
+25703,26d1eaaa-16e2-4e5e-a64c-6e9a1aba9c7b,late_arrival,1 day(s) late
+25704,0be32b0a-f71a-472e-b12e-be972fc02834,late_arrival,3 day(s) late
+25724,e6cea381-dad4-4b3e-bdf6-e16fe8f5efec,late_arrival,1 day(s) late
+25743,595840dd-e3fe-4293-b387-9b4cb884bc1e,late_arrival,1 day(s) late
+25762,1387dc97-d319-4a4e-83cd-f17a210fa22c,late_arrival,1 day(s) late
+25772,a3cd54bf-2194-4d29-b791-7f0c5f562c09,late_arrival,1 day(s) late
+25787,57c18f45-35e3-4b42-8408-fb97f197d006,late_arrival,2 day(s) late
+25802,02c8b176-f96e-4faa-a87d-0650ef615657,late_arrival,2 day(s) late
+25809,2cf628af-3a6a-41a0-bc08-db7bc3cc52c5,late_arrival,1 day(s) late
+25822,2264a7a3-628a-4fac-a577-f799aeee8f59,late_arrival,3 day(s) late
+25826,bf85249e-c596-4f48-be43-12a184a2e8fa,late_arrival,1 day(s) late
+25864,cb487bdc-e445-4017-b4e5-54de2f7d72d6,late_arrival,3 day(s) late
+25870,c31cd86c-234b-486b-8ad1-43ee7fe5790b,late_arrival,1 day(s) late
+25881,2408db0c-2f30-40c2-9d32-2683699c1f0b,late_arrival,1 day(s) late
+25885,9f7a8f93-bfec-45fc-9501-0b8b83b8a8a8,late_arrival,2 day(s) late
+25900,eee011df-e23b-4113-9dd0-10439e28a90b,malformed,missing_account_number
+25923,cfdeb813-3abb-4906-9b3a-2ce83c1e0f46,late_arrival,3 day(s) late
+25932,80f6eb58-f54b-4b42-9d46-6f41fa2e5be9,late_arrival,1 day(s) late
+25939,ef3dea55-db48-4316-96bb-cddc19237bac,late_arrival,1 day(s) late
+25964,1fe3aee1-365b-41c9-ae56-fc275d491eaf,late_arrival,1 day(s) late
+25969,026c39c2-eefe-4563-8508-7f4fc3c10360,late_arrival,1 day(s) late
+25989,15f71ae7-fd2d-413e-b460-2c7bd28b2714,late_arrival,1 day(s) late
+25995,ef9af782-0452-4aaa-a5f6-4d0fe2f83b3d,late_arrival,3 day(s) late
+26016,5817e707-2c0d-467a-9ce6-10f322404cdf,malformed,unknown_transaction_type
+26024,5c65e25a-fc84-43eb-8469-9f5aa4b028c4,late_arrival,1 day(s) late
+26040,bd9bd47f-f880-45d5-9858-85a00989f58a,late_arrival,1 day(s) late
+26045,af208bc6-1075-46e2-b3b2-6dd4a53cbc48,late_arrival,3 day(s) late
+26055,13a2a4bc-8112-4a3f-89d9-936c69268445,duplicate,exact resend
+26060,c197b186-f992-4b2e-a03e-fb8867d3457c,late_arrival,1 day(s) late
+26067,9dfb8798-aeaf-4f19-95e8-18d6ff93095e,late_arrival,3 day(s) late
+26072,3d3f08d6-c521-489c-be9f-0f8efa8b7d5e,late_arrival,1 day(s) late
+26093,af5b8e02-36b4-47c8-b305-f8ea7ec8c242,late_arrival,3 day(s) late
+26101,619b9657-c120-41fa-a0ee-03439b547441,late_arrival,1 day(s) late
+26115,81f29ba9-c442-44fe-bcc4-c4e06e40c18f,duplicate,exact resend
+26128,3065c3e8-2edd-4041-ab3a-e9f28233faab,late_arrival,1 day(s) late
+26140,1d93446c-cbb5-43d9-a5d3-229991520bfd,malformed,negative_amount
+26147,528bd06b-a6dd-4724-ae87-c34d48a24832,late_arrival,1 day(s) late
+26155,bd0f5bc3-48cd-4e76-b267-ea1226ddbc58,late_arrival,1 day(s) late
+26176,66636ff7-59b3-4259-91be-c76fb8cf53f3,late_arrival,1 day(s) late
+26200,6002d952-83b2-4e71-8c69-ca3ce40f39c1,late_arrival,2 day(s) late
+26225,59e7fa88-f7f2-4543-8350-f5c1afb6ef1e,malformed,missing_account_number
+26236,1387dc97-d319-4a4e-83cd-f17a210fa22c,duplicate,exact resend
+26237,890285c2-0dc9-463b-9e4c-c93800770648,late_arrival,1 day(s) late
+26257,08f0f97d-1b75-4b7a-a443-36adc50493c5,late_arrival,1 day(s) late
+26264,37cee442-c833-4d8a-bdc8-54df26ae575c,duplicate,exact resend
+26292,928059c9-40ea-4080-8a3e-5242272f8232,late_arrival,1 day(s) late
+26298,60145faa-2ca7-4323-8e35-99ac9d5a02ae,duplicate,exact resend
+26329,a6526167-6152-48d5-8b8d-364809d2c23f,late_arrival,1 day(s) late
+26349,f5dbff5b-9034-4381-b270-8f93f4778486,late_arrival,1 day(s) late
+26375,a32bbace-db7f-4348-abae-c781da15b9b7,duplicate,exact resend
+26378,5501bae8-5918-453a-94e1-09cfccba68f3,duplicate,exact resend
+26381,eb7a9429-a1a3-4941-a048-eee55879a088,late_arrival,1 day(s) late
+26392,e416e125-6f3a-44ae-811b-3b51657465c7,late_arrival,1 day(s) late
+26421,e3fb6581-0c70-4a84-b3f4-757837e4b0a9,duplicate,exact resend
+26427,705dedd5-4e12-4a5c-8f3c-6baab7493e87,late_arrival,3 day(s) late
+26432,7071a0fe-5757-49bb-a519-3efc5c153c08,malformed,negative_amount
+26444,c86c95e7-ff4c-4f25-821a-be2cabdc5a3d,duplicate,exact resend
+26455,95db1085-be31-4cff-8dd7-a914f7f20fc4,late_arrival,1 day(s) late
+26471,2ce7f665-1c5b-4716-a739-1cb5934e8e3c,malformed,negative_amount
+26476,8e86ebad-6d11-4a83-8bd0-e3e0eef202fd,late_arrival,3 day(s) late
+26484,3570e79b-0e75-479a-bcc2-1ff00257575b,malformed,invalid_amount
+26505,f6f22e8d-cc2a-48bb-ad32-2c7be25eff00,malformed,missing_transaction_id
+26550,92f17641-3ad8-4afc-8ecc-c800eb4b8bd1,late_arrival,1 day(s) late
+26551,3724f84e-d0ad-402f-93dd-1bb9988aadaf,late_arrival,1 day(s) late
+26564,a7caf498-bdbe-4753-8802-2e27331ecbc4,duplicate,exact resend
+26565,79951c4e-942a-457a-873e-153f28a830f1,duplicate,exact resend
+26566,f8a8e400-4829-46d2-82f8-0c5f6184f3e5,duplicate,exact resend
+26567,fd1ec267-7d45-4ef2-80e3-f34680f68ef2,duplicate,exact resend
+26588,001d2855-ba2c-49dd-b68f-553deca58689,late_arrival,2 day(s) late
+26602,ee6ac536-e239-4a31-aa2b-9c37ac4d95f6,late_arrival,2 day(s) late
+26603,ce1fcd24-c3a2-4394-9034-2edc3c12d266,late_arrival,2 day(s) late
+26626,7155cba8-8a00-43fe-ad45-f12d28de7ade,late_arrival,2 day(s) late
+26645,3fdade56-616a-416d-ade2-532a1c98d355,late_arrival,1 day(s) late
+26650,2ea56292-dc8a-467a-9693-4698e35ad75e,late_arrival,2 day(s) late
+26652,aab9a16d-6403-4453-9ae9-9b5d23d56b45,late_arrival,2 day(s) late
+26671,4b30a08b-d2dd-4d9b-b1c5-21061638cec5,late_arrival,2 day(s) late
+26688,d86207b1-d7cc-4727-b9c0-d4d5a44c8913,late_arrival,2 day(s) late
+26706,39a999dd-7a04-4179-ae0a-933c1b996b07,late_arrival,2 day(s) late
+26717,303865a2-225f-47ba-be50-ff5d6166e215,late_arrival,2 day(s) late
+26729,1c58c05d-c49b-4e35-9e0d-902450c79cbe,late_arrival,2 day(s) late
+26734,3c1627e9-5f87-4d30-8f9d-a26a0dce2e28,late_arrival,1 day(s) late
+26738,535d3f31-76f5-4b4a-b769-d3e075bc9483,late_arrival,2 day(s) late
+26751,6cb96e88-f761-4eae-b09e-e635c3b0baf0,late_arrival,2 day(s) late
+26775,a462120d-4a6d-4147-ad80-4cbaad5f6244,late_arrival,2 day(s) late
+26783,4d7c3f89-d681-4e22-8a16-6e9a26a39364,late_arrival,2 day(s) late
+26784,2397668d-9893-4d8a-b69a-4febac104a55,late_arrival,2 day(s) late
+26823,0252523c-dff6-4a53-8259-39bbe965f69e,late_arrival,2 day(s) late
+26832,2b4e9e4a-b625-499b-8b18-ed8835aaaef3,late_arrival,2 day(s) late
+26835,e2efa3c1-3259-4566-b13d-22a8809e0818,late_arrival,2 day(s) late
+26858,cbd3eb5f-c4ee-47e2-8e4c-0532aeffa84c,late_arrival,2 day(s) late
+26874,74570e49-78cd-4c11-883f-151525f88215,late_arrival,2 day(s) late
+26885,b36151cd-a07b-4acc-879f-69edd271f06c,late_arrival,2 day(s) late
+26894,5dcef297-ada3-4537-a79d-116d5d14ae56,late_arrival,1 day(s) late
+26904,3dad08fd-2fec-49c3-ba05-d0cc88601a81,late_arrival,2 day(s) late
+26955,17507ec2-3531-41ae-a8f6-65f3bd7f23ce,late_arrival,2 day(s) late
+26997,84358498-dc85-497c-8658-68e5f2ac2d16,late_arrival,3 day(s) late
+27018,b0b4a0f5-1d5d-4d45-a613-b07c501a0ac9,malformed,invalid_amount
+27023,3185d785-9fb5-4478-acda-339cb50d2689,late_arrival,2 day(s) late
+27035,1f4a6a6f-43c3-4f1f-94ff-ed615110e075,late_arrival,3 day(s) late
+27047,d6a798ed-560b-41f2-af4a-e27cb5d05063,late_arrival,2 day(s) late
+27091,ee873e28-8be8-42c7-be74-204f660f127e,duplicate,exact resend
+27095,be0ea26a-1d1f-4c92-b17d-f23991837dfc,late_arrival,3 day(s) late
+27123,0050f692-b94c-4303-9c99-44f18bde211d,late_arrival,2 day(s) late
+27137,a2df4123-d443-41d7-b4b4-f54f5d3d7346,late_arrival,3 day(s) late
+27141,aac8c827-b7b0-4cc4-979a-93caacf8521f,late_arrival,2 day(s) late
+27153,289c404d-2eae-454c-9c0a-0f4c1a470ef2,late_arrival,2 day(s) late
+27157,f25856ab-47a0-4e9e-ba93-6719e83dd8be,late_arrival,2 day(s) late
+27186,053b294b-58d2-44ce-8d28-5e5ce49385e9,late_arrival,1 day(s) late
+27190,6b5ff86e-0b80-4d07-9d1a-c72d8055d0a5,late_arrival,2 day(s) late
+27196,25b87b3e-a7ef-428f-9994-dbe0e88ada05,late_arrival,3 day(s) late
+27205,0079ea3b-5520-49a6-a27b-e17a55a63781,late_arrival,2 day(s) late
+27217,40c1b9d6-1c18-4a66-b7a9-204f331b17f1,malformed,invalid_timestamp
+27224,df8a56f0-3c57-4be9-abc7-a924736df735,late_arrival,2 day(s) late
+27230,b576cab5-bf0b-40ff-a711-a9d711e69a85,duplicate,exact resend
+27253,5ef47e6e-cc84-4482-a5ce-bbf8b05e5b61,late_arrival,1 day(s) late
+27278,2859c158-608c-419d-92f7-c5400a44a341,late_arrival,2 day(s) late
+27291,6a7319b3-6437-490c-8a1d-b27291fd1dd8,duplicate,exact resend
+27324,36ada4ab-4622-463d-a8c6-975e1058dd37,late_arrival,1 day(s) late
+27393,83e4e605-93a6-4646-93c1-32b2942a2060,late_arrival,2 day(s) late
+27408,ad4f4f86-106c-4ae3-9dc1-902bc75a78ce,malformed,missing_account_number
+27417,adc5f84b-3c96-43b1-ba25-3f0c6dd69c1e,late_arrival,2 day(s) late
+27469,f5910450-84c9-441c-b05b-01cfbb571418,late_arrival,2 day(s) late
+27475,6cf90444-15c4-4a6c-af86-b8559dbf277e,late_arrival,2 day(s) late
+27476,640d949e-b7fe-44ad-b883-872f2c58c32b,late_arrival,2 day(s) late
+27487,2af95cee-686f-4969-9e88-a29a9bf14e25,duplicate,exact resend
+27513,619ad822-f613-473e-8845-c44956819e2d,late_arrival,3 day(s) late
+27515,34b7193d-d830-480a-8bed-434e0d60ddf1,late_arrival,2 day(s) late
+27531,e69fb8a6-b1a5-46f0-a20c-a16e0f3cdf88,duplicate,exact resend
+27532,2355212d-5de7-46bd-a6ea-fdb8d8cf9827,duplicate,exact resend
+27544,a02b61d0-e4ef-4b9f-b37b-474cc0e21a7f,late_arrival,2 day(s) late
+27555,17c5697e-2bc8-4f3d-bfad-0f8ad3ef8ed6,late_arrival,1 day(s) late
+27556,0d193c29-3bb4-4413-9143-6598a343dbc1,late_arrival,2 day(s) late
+27588,6484ebd7-65f1-4557-938d-d2c93cf3306a,late_arrival,3 day(s) late
+27594,38bb86b0-17f0-4e4b-9e16-8aa18848c5a8,late_arrival,1 day(s) late
+27613,30927d72-3fe9-492f-a596-e118c27295e4,late_arrival,3 day(s) late
+27625,aaf9d003-e714-4602-bb20-0c93c1915d68,late_arrival,3 day(s) late
+27658,d2d084df-436c-4bad-bf1c-eec297fd7201,late_arrival,2 day(s) late
+27703,eee3bcd4-f30d-4a2e-a844-833bd9889413,late_arrival,2 day(s) late
+27724,8ae1dda2-1b2c-451d-aff6-3d368f45266c,late_arrival,3 day(s) late
+27728,b6af20a4-03b5-4b87-bfa9-f1b8791f8894,late_arrival,1 day(s) late
+27735,9805da8c-2e7b-44e6-9ccd-2cb03c2cca70,late_arrival,3 day(s) late
+27742,896d33a1-8ce4-4279-8325-7177db2dcf7e,late_arrival,2 day(s) late
+27759,168beab4-eada-4818-8194-eb6c1052c466,late_arrival,3 day(s) late
+27764,9f016990-fdd3-463e-b0b4-5875135042ad,late_arrival,3 day(s) late
+27792,90a42d97-22dd-4b53-ab23-d98f75f96f86,late_arrival,3 day(s) late
+27801,329c5094-dd0b-4dad-9a73-a38875421c06,late_arrival,2 day(s) late
+27820,1bfd0524-28c2-4190-8750-403270816d64,late_arrival,3 day(s) late
+27831,0697e19d-c8b3-4134-82ed-91ced309f419,malformed,invalid_timestamp
+27866,91d9f495-57ab-43cd-8472-6e959b56dfbe,late_arrival,1 day(s) late
+27870,fb94391b-7d21-46d9-9bcc-4111864ce96e,late_arrival,1 day(s) late
+27874,f9f43e22-cbb2-4bad-a707-23cf5d725b68,late_arrival,3 day(s) late
+27876,be6477ca-3b15-42b2-99cf-1091568680e9,late_arrival,1 day(s) late
+27883,2685fefc-f626-4231-9772-cffcf8ac981e,late_arrival,3 day(s) late
+27885,12e4f55b-1879-4f85-a7d7-d54b33f13464,malformed,unknown_transaction_type
+27886,31e947b7-4165-46f1-91b8-4a92c1dbaaa2,late_arrival,3 day(s) late
+27903,6225d203-9ac1-4fdd-8d73-349a56667d58,late_arrival,1 day(s) late
+27919,968118d2-2683-449f-9592-a9eef7568255,late_arrival,3 day(s) late
+27933,899f6a15-2957-4ee6-8382-2c898dfd020c,late_arrival,3 day(s) late
+27935,1a1321ab-baa2-479d-b376-abe2045dc248,late_arrival,1 day(s) late
+27971,797fe011-c930-40d0-afc5-6301e603e773,late_arrival,2 day(s) late
+27978,98ac594c-0876-41ed-aff9-01c30f76d0ca,duplicate,exact resend
+27986,15fa2ede-cfcf-489c-9213-087f61b7066e,duplicate,exact resend
+27988,f16bd855-1a80-42dc-a220-dcea8ba873ba,late_arrival,3 day(s) late
+28016,f7451dcf-8b18-4224-8a6a-fc086ce19e99,late_arrival,3 day(s) late
+28029,e186014b-de18-4ead-8659-81ccc126dacf,late_arrival,1 day(s) late
+28065,51e8e37f-31c1-47cf-9e73-56b850dcf5a5,malformed,negative_amount
+28078,a0763ad9-8774-4df3-8cff-bbc6da51d04c,late_arrival,1 day(s) late
+28123,3b90c2ae-dbb1-46fd-b5a3-1ca0dd35502d,duplicate,exact resend
+28151,14111403-e587-47ff-bd2c-f7ca4a3b4ddd,late_arrival,3 day(s) late
+28153,c4cf38fc-6dea-48b9-af04-eae837727f56,late_arrival,1 day(s) late
+28165,4f25cd9b-a12e-4711-9c86-1322f66dfe96,late_arrival,3 day(s) late
+28174,6c3126e9-f13c-45db-bc53-397b972e740b,late_arrival,3 day(s) late
+28178,3834c3f2-4628-4e2b-9752-9ad6126ebbf1,late_arrival,3 day(s) late
+28182,dceb88d0-ae4a-472e-a555-bd885f0bb468,duplicate,exact resend
+28258,3c7a8ff5-f995-49d0-b9b3-b060f47e7a37,late_arrival,3 day(s) late
+28262,358ba062-a703-48be-a3ac-aec8066e411f,duplicate,exact resend
+28277,f204843f-2ebb-4630-92bd-a153e37dbfce,late_arrival,2 day(s) late
+28287,6048a431-a45a-45bb-8ef8-7b0b1839d450,late_arrival,3 day(s) late
+28316,f6cfbc24-cf7e-4bb1-9d14-089dde4052be,late_arrival,1 day(s) late
+28341,f52ec3d5-cebb-438b-82da-6a91a9f64770,late_arrival,3 day(s) late
+28345,b680d4d8-72ca-4c75-9dcc-7a44d4b70e8c,late_arrival,3 day(s) late
+28351,eb1647a3-d26c-4ade-a7fd-b24dcd83d292,late_arrival,3 day(s) late
+28356,ca0a146b-9c70-4c6b-9175-137f268977a3,late_arrival,3 day(s) late
+28377,9ef318f1-5628-4371-9cf7-c3079649bf0d,late_arrival,3 day(s) late
+28382,1b38cde2-1a5d-44c6-9f84-6b179229e0f0,late_arrival,3 day(s) late
+28406,9282db55-3e6b-4636-a3ce-5e1bc5e4afa3,malformed,missing_transaction_id
+28437,337bc968-5c00-48de-912b-38af64e8b88e,duplicate,exact resend
+28445,becbf300-48fe-44f9-9b75-c7f0bcb865ac,duplicate,exact resend
+28448,b2f74125-ef87-4a59-909b-a467bab6fc33,duplicate,exact resend
+28449,f84a55c9-1bef-43ed-b09c-b23cbffbbe71,duplicate,exact resend
+28450,e2781462-8b79-47b8-91d6-97d1a2678e19,duplicate,exact resend
+28451,30911905-c059-4d11-9137-5af71eb10cfe,duplicate,exact resend
+28536,b5d28e48-5929-48e1-aa23-fbe43eab6d48,late_arrival,3 day(s) late
+28546,7602dac6-6721-4edb-8d7b-6d342ce94f41,late_arrival,3 day(s) late
+28577,c96814f1-1a9e-4e6a-8e0d-4b1d86a5ea41,late_arrival,1 day(s) late
+28584,f07ff913-0ad6-459c-afda-65185b28b636,late_arrival,1 day(s) late
+28605,5eb6bcbe-29e4-4547-b8d7-34d77d4d0d54,malformed,invalid_timestamp
+28626,d3140464-35d8-4de7-a9d1-f7f4d23db185,late_arrival,3 day(s) late
+28659,483a2c38-84b9-49e1-b8d4-0946a727de0b,duplicate,exact resend
+28683,f1a36966-e1c4-4e97-9a16-7a9d25104299,late_arrival,3 day(s) late
+28722,812e5e4a-dfe5-4c9c-99dd-b6e3628697df,late_arrival,1 day(s) late
+28733,496845f5-f1b3-410b-944f-4f056abf322f,late_arrival,1 day(s) late
+28758,7c4038ea-0f69-4be7-b0ff-0703006e3bcb,duplicate,exact resend
+28776,80a2c3ba-94db-4580-954e-4ab8652d77be,late_arrival,2 day(s) late
+28817,4b061e71-1834-4533-8c31-4d134c18a45b,late_arrival,2 day(s) late
+28844,384ded54-36ac-4667-b857-41701f7faffd,duplicate,exact resend
+28869,0c21a380-f6c4-490a-b832-f3bbb51d5f12,late_arrival,2 day(s) late
+28936,6e9a74a8-29e7-44c3-bcd2-93ca98e77f73,malformed,unknown_transaction_type
+28954,ac00fd40-9236-421d-a0c7-6347bd60c0d2,malformed,negative_amount
+28956,502f1039-8242-4e2d-b2df-8e70b36f1048,late_arrival,2 day(s) late
+29000,0a11fa4b-b688-48d0-8409-390b1007e996,late_arrival,3 day(s) late
+29002,2229499d-eec7-49f3-ba44-65c57b90e88a,late_arrival,2 day(s) late
+29019,9d767c25-7527-43bd-8b3b-ff7ad8fef789,late_arrival,3 day(s) late
+29035,329d1e36-f0ef-4b56-adc1-3baf47773cf1,late_arrival,2 day(s) late
+29044,8141b438-435e-4f0c-a5d7-e1d7ff9686e9,late_arrival,1 day(s) late
+29051,674d736e-be4f-4533-89e0-35504eb1c1e1,late_arrival,2 day(s) late
+29080,35462a5d-98b4-416d-bff8-ddf9aef8d624,duplicate,exact resend
+29092,ac314117-d833-4876-b272-72dfeff2a49c,duplicate,exact resend
+29168,8074da53-366e-40fc-8a45-74cc8a9fd748,late_arrival,1 day(s) late
+29189,707113dc-f30a-489e-a23b-6c5df131ab15,duplicate,exact resend
+29244,2b180bf2-79fe-446b-b3f1-681d0909a830,late_arrival,3 day(s) late
+29261,5f9ebd89-5e13-4c14-9529-868c0569ed75,duplicate,exact resend
+29274,0dd6e3a0-6adf-46bf-bb98-83069f03fe2d,late_arrival,1 day(s) late
+29311,4dfed37d-55fc-4852-ab25-9173fc6a58f2,malformed,negative_amount
+29316,fd49ac50-8245-41ea-8cd0-1f499f444ecc,duplicate,exact resend
+29317,e637e417-b663-438b-a4e2-299c1d0e4f1f,duplicate,exact resend
+29318,81b2ffec-e10f-42d1-b3b0-757a147e6400,duplicate,exact resend
+29376,f80000c1-d022-4904-a5f8-e11fe8148d64,late_arrival,3 day(s) late
+29388,7d8bf35a-a8a8-42f7-b393-57ef217d1411,late_arrival,2 day(s) late
+29391,e97177c0-5ee4-4236-b922-cf58c4b30bb7,late_arrival,2 day(s) late
+29421,c9d99000-4751-48eb-a60f-871a94325a49,duplicate,exact resend
+29462,71d70d39-d3bf-4e3c-88af-1d1cdc392ffd,late_arrival,3 day(s) late
+29466,9dc76128-ac50-4fc7-8977-c20b2698ed3a,late_arrival,1 day(s) late
+29467,406eff75-0c16-4239-96ef-960bb9c61990,late_arrival,3 day(s) late
+29529,8a4f69a5-5b3a-4f4e-b0f4-3901e5cb48e7,malformed,invalid_currency
+29562,553b898d-c3bf-4d14-a830-c96c2a0b04a7,late_arrival,3 day(s) late
+29581,557b6fef-1b21-4a00-9451-c26f309ed63e,late_arrival,1 day(s) late
+29602,6dfbb16e-680b-43eb-a6dc-8d98afed7c69,late_arrival,1 day(s) late
+29610,c91a8070-43a7-4409-a14a-74e8f13de39e,late_arrival,1 day(s) late
+29611,ec93348e-9926-461d-a514-4d68e54c68c0,late_arrival,1 day(s) late
+29636,d890b695-ac6e-4491-839a-f8930a9e732c,late_arrival,2 day(s) late
+29674,89cde742-f7d1-42de-b261-0c20c3859f01,late_arrival,1 day(s) late
+29733,dd0c601c-70f7-4add-8388-9164546cdccd,late_arrival,1 day(s) late
+29782,9f45b917-e27a-4bcb-bfa4-0c866e06b6e6,late_arrival,2 day(s) late
+29876,e1fe9f96-eefb-4d01-96a2-802861e88e06,late_arrival,1 day(s) late
+29888,e996f102-b999-4119-a068-782f6890fff2,late_arrival,1 day(s) late
+29927,91f12fa7-6550-47d7-840e-c19e5be2caa4,late_arrival,3 day(s) late
+29935,0cfb6faa-5997-4c8e-a95c-0b9db358600b,late_arrival,3 day(s) late
+29937,d0f13043-ea65-429d-b701-1f25dce9f7df,late_arrival,1 day(s) late
+29957,b44458ab-b90c-4cc7-be81-7068a1eea5cf,late_arrival,1 day(s) late
+29961,f3190c25-0c25-41d9-9fab-b479769b4a7f,late_arrival,1 day(s) late
+29980,c411923f-3738-4f6f-9ef9-2a242029dedd,late_arrival,2 day(s) late
+29986,b7f6b3dd-5478-415a-b2ca-022f90a141eb,duplicate,exact resend
+30036,3feb51c5-dbcb-4232-8d0e-a85775cbd14a,late_arrival,3 day(s) late
+30044,4643f586-f979-4bc7-8b04-1b86c1192c0b,malformed,unknown_transaction_type
+30087,7b85c071-e125-42c5-b98f-da29e7709724,late_arrival,3 day(s) late
+30090,1e1cafb6-945d-4595-a974-0cb91fcf8c8e,late_arrival,1 day(s) late
+30100,b1fa9c63-f95e-4e8c-86ea-64bf51fd8a64,late_arrival,1 day(s) late
+30102,a104146d-ca0d-4575-9320-cb7081080db2,duplicate,exact resend
+30118,5af653a4-1384-4c91-ae6b-2cf1c6ee9aaa,late_arrival,1 day(s) late
+30168,4cdbbf89-1c01-40df-83f9-059b85b68fa0,late_arrival,3 day(s) late
+30192,dbbf5ecd-b69c-43a9-9415-688893a79795,late_arrival,3 day(s) late
+30208,c6d61f98-c2e2-4c4a-b46f-014aab1f8619,duplicate,exact resend
+30209,6357ada6-63da-4afe-a50e-f144441ce6d2,duplicate,exact resend
+30210,e467aeb4-e925-4817-aded-fca89cb98375,duplicate,exact resend
+30216,7f583f63-1387-430e-b928-5664305f2581,late_arrival,1 day(s) late
+30227,b2566b35-2ff3-40ac-8c4d-90b362d646a8,malformed,invalid_currency
+30332,1d8040cd-3a46-4187-93b0-147ac708ca7c,malformed,invalid_timestamp
+30337,c4fb235c-7df2-44eb-b91e-847f0463c81b,late_arrival,2 day(s) late
+30432,7204d9e1-8fb1-4f4e-a63e-ac5326c943e1,late_arrival,3 day(s) late
+30450,062cc39e-bbdc-4bd4-a820-65ba408cbffd,malformed,invalid_amount
+30467,78a735d4-ef05-46b6-8817-7507fe9ec86f,late_arrival,3 day(s) late
+30500,07818b96-84fd-4503-bb7d-a13324a4269c,late_arrival,2 day(s) late
+30507,77c1f34d-b634-4f3b-894e-37acf2126838,late_arrival,1 day(s) late
+30521,58a9c21f-9aad-4e3a-ad0f-546658899c09,malformed,missing_account_number
+30541,6a4ce3f6-a3b3-4f59-bcc9-db65616dbf4e,malformed,invalid_amount
+30561,3d4e64ef-36eb-4fee-a4e9-2c73b08f68b8,late_arrival,2 day(s) late
+30574,9e41ac94-a6d0-4672-bb23-9e79b903a39b,late_arrival,1 day(s) late
+30593,c73b7a80-f28d-48b8-9b21-845918a9d80b,late_arrival,3 day(s) late
+30603,1192a99c-85e9-4295-be8f-ee4d4790e117,late_arrival,1 day(s) late
+30623,e9b3dd07-3a16-48fa-b4cf-8feef3f8d19d,late_arrival,1 day(s) late
+30657,a6a63322-9c40-4aa9-b9d1-20919e37ed58,duplicate,exact resend
+30670,d3f6cd47-773e-41e2-be9a-a3ed14cd6231,duplicate,exact resend
+30727,4c55c916-cf95-4351-b28b-5ad16ba54ce0,malformed,negative_amount
+30734,e72ce09a-c66d-473a-98e2-db0a5d4cdc21,late_arrival,1 day(s) late
+30746,909e62ad-6d7c-42a7-9a83-3845e98a32fc,duplicate,exact resend
+30780,e4e90ec6-3d43-45e0-a80e-c3bc7b696972,duplicate,exact resend
+30799,9e41ac94-a6d0-4672-bb23-9e79b903a39b,duplicate,exact resend
+30834,c7cdd16a-970b-4ffe-b1a0-ab05d4592659,malformed,missing_transaction_id
+30850,a650b957-83a3-4df4-b314-79111eb09a1c,late_arrival,2 day(s) late
+30885,474fbc6c-ece1-45f5-86ed-1817a32b05f0,late_arrival,3 day(s) late
+30891,1263ffb8-474a-4eaa-8ef7-8978294d0d21,late_arrival,2 day(s) late
+30939,32ba2bb0-0c6f-4247-a10e-b12f3f74c2f0,duplicate,exact resend
+31012,fb38c719-09be-4a4d-ac19-0f41b84c3775,late_arrival,1 day(s) late
+31059,55f7c5df-a192-48d5-9c22-b21230c5412f,duplicate,exact resend
+31067,f0d7837e-a3e2-4f80-8c22-a26a8d67b889,late_arrival,2 day(s) late
+31111,e9633ff8-7a6d-4e37-8527-d253f06285eb,duplicate,exact resend
+31129,420daffc-6d42-4884-8e02-ddfdd69c2688,late_arrival,3 day(s) late
+31157,8ccdf228-933c-49a7-8d1d-20b4de0c783d,malformed,invalid_timestamp
+31159,669d404b-405b-49d5-84f2-39c187ad1a61,late_arrival,2 day(s) late
+31177,aa67c948-822c-49db-8cf5-66b6d6416157,late_arrival,3 day(s) late
+31182,24ae7de5-e228-4982-be20-cad9d05c1b13,late_arrival,1 day(s) late
+31230,a3c76230-b014-4e7d-9560-20ec12442da0,duplicate,exact resend
+31238,5be89b7e-7ec0-4040-8823-3d832c399208,malformed,unknown_transaction_type
+31257,42a6dbd7-cdf8-4e3d-ab55-bff6bddaffda,late_arrival,2 day(s) late
+31347,23c02478-70c6-4079-aacd-0098217d7314,late_arrival,2 day(s) late
+31362,58f8e729-6ed0-4fd4-aa1a-a22c146a9f1f,late_arrival,1 day(s) late
+31387,1d576d55-c750-41da-98c6-66731ebd5a07,late_arrival,2 day(s) late
+31413,93ed28ef-c635-4c6d-9d7b-decb13b0b4db,late_arrival,1 day(s) late
+31441,96f7eebe-0dda-4482-aba3-a30b8044dc84,duplicate,exact resend
+31483,a9bb1d7b-bbf9-4043-8cac-4710e85e181a,late_arrival,2 day(s) late
+31501,6b6eaa6d-fe2b-4b1d-96b7-125449edafe1,late_arrival,3 day(s) late
+31513,68a3dfbf-f904-49a5-8561-6bb3e3c9bf47,late_arrival,1 day(s) late
+31578,d9647d71-b994-4571-bcd2-2e1c8ca8a0c2,late_arrival,2 day(s) late
+31593,64cc152d-a6ff-40de-9aa6-cef814264f1d,malformed,invalid_timestamp
+31599,f3e46a44-2de0-456b-a9ca-072c6929a871,late_arrival,3 day(s) late
+31601,5710fa0a-f727-4fe7-af28-f0e9d715d7f0,duplicate,exact resend
+31658,e4257d78-01ea-42e4-a270-f8c9706328f6,late_arrival,1 day(s) late
+31660,79ccea31-7c3c-40d0-b4fd-3f5225e21750,duplicate,exact resend
+31683,d6bce600-e0c1-4887-9423-9a8078ca3ff7,malformed,missing_account_number
+31690,e43813d4-773d-4cf8-a3d0-14163ad31e32,late_arrival,1 day(s) late
+31717,524c991b-3a73-474b-86e3-3582b3d96bd9,malformed,unknown_transaction_type
+31733,18b2fc07-0343-4c9d-b62a-dfccf62359aa,late_arrival,3 day(s) late
+31750,283ad6d5-4df6-4748-81ef-eda9aa635682,duplicate,exact resend
+31816,6887a06c-80b4-4b1a-aed2-7ba7c9da92b1,duplicate,exact resend
+31834,00550c31-05db-48c6-bf49-eb1f7e08b404,late_arrival,3 day(s) late
+31847,0ff6b74e-5150-4106-a3cb-79d5dd9e8d97,late_arrival,2 day(s) late
+31858,1dc08899-9c67-458d-8c21-8ab0fed2ae11,malformed,invalid_amount
+31916,e7a402c8-e661-452b-9d94-70cf5d83376b,late_arrival,1 day(s) late
+31948,e0810492-44da-41cc-a789-00a8449aa914,duplicate,exact resend
+31949,c960636a-b5da-4c04-85d8-fa7a0c61bbf8,malformed,invalid_timestamp
+32056,0acfe18d-6e42-4b97-a98c-274c91faf6df,late_arrival,3 day(s) late
+32074,591b9ec5-b749-421d-ab1a-81f3941d3bb2,duplicate,exact resend
+32075,8226157a-1c5d-40db-8c55-44251ac833e6,duplicate,exact resend
+32076,723c4df9-c105-46c2-9add-577680968ba7,duplicate,exact resend
+32077,6cc5a5ef-6603-41d1-a9db-c6041c947056,duplicate,exact resend
+32078,fcadbea1-31ec-4094-9342-5275a13349d1,duplicate,exact resend
+32079,f36d02c8-f14c-4eee-a8cc-de33b38e3513,duplicate,exact resend
+32080,5da2ce4e-50e7-45ee-874a-d01a336b209d,duplicate,exact resend
+32082,c0a9d3e4-ba69-4a06-b6c7-495bcc872557,late_arrival,2 day(s) late
+32140,f7c11e91-7bca-40ca-a490-7d83ac27c60a,late_arrival,1 day(s) late
+32175,36ff92d7-a5ca-426c-a397-cebdc905e570,late_arrival,1 day(s) late
+32192,57ecb152-304b-4b91-85e9-aa74af327ea7,malformed,negative_amount
+32229,86ecc922-ad65-4fab-9292-a9b41b147dfe,late_arrival,1 day(s) late
+32282,dc4078bf-47bc-41a7-b653-939e8af24302,late_arrival,2 day(s) late
+32297,6078e2c2-0b8e-45f4-8f60-b30282b25054,duplicate,exact resend
+32300,f7205c35-8c1b-4a65-b211-4ac7f80b9d3c,late_arrival,3 day(s) late
+32305,86ecc922-ad65-4fab-9292-a9b41b147dfe,duplicate,exact resend
+32322,fe555bb8-b49d-4929-83f7-f39202a78e32,late_arrival,2 day(s) late
+32325,c9277fac-fc7e-492e-94fb-989aade1541d,late_arrival,3 day(s) late
+32389,8eb5a585-5dfa-4dc1-8414-b9b01b9c54ba,malformed,invalid_currency
+32391,c5d6aab6-f209-4f30-b0fa-094df743ca72,late_arrival,3 day(s) late
+32418,db9e07c7-ff7f-4fe5-99d0-fd4bfc07e5f2,late_arrival,1 day(s) late
+32483,538f9608-7ef2-40f7-99f6-9aee552aef8f,late_arrival,3 day(s) late
+32491,a80d71e2-1321-4e64-b5aa-6f43c37260d7,malformed,invalid_amount
+32541,a8e4c133-4e0a-46df-88ca-fe9a667d1a90,duplicate,exact resend
+32563,34796a49-df18-4c24-9fd8-e111f759cdd6,late_arrival,3 day(s) late
+32581,b8a0a125-4c1b-4918-b489-573af9459165,duplicate,exact resend
+32592,356c7759-2624-4824-8ade-62108ff50c62,late_arrival,1 day(s) late
+32635,56f6395d-6864-4243-9a87-1ecbc0fdf854,late_arrival,1 day(s) late
+32639,eabf6153-c8fd-4720-8ce2-bd116580b069,duplicate,exact resend
+32687,eb2a5860-7e86-4261-aa1b-917ad2559384,malformed,missing_account_number
+32699,298df813-ccbe-4efd-af70-6708f3dc8d3f,late_arrival,1 day(s) late
+32726,341b701a-2fa6-41dd-9ea5-873b17063347,late_arrival,2 day(s) late
+32805,d24fa104-ac25-4ecb-9195-789951b3d7ae,late_arrival,3 day(s) late
+32827,f9acf102-561e-420e-8f10-2a00946fc391,late_arrival,2 day(s) late
+32845,3c3b6835-b840-439e-98af-ab4c30a42f05,duplicate,exact resend
+32848,ee8e251c-d5b5-4ff1-a01a-8f275765484b,late_arrival,3 day(s) late
+32865,02b3f686-1881-4a3e-a335-a73401f49ba8,duplicate,exact resend
+32883,950e2566-7111-4a33-b4e7-3f8a23bfd23c,late_arrival,1 day(s) late
+32888,128a317e-67ed-4897-99ca-7cd03e3ce845,duplicate,exact resend
+32905,50a00d7a-24b8-4bdb-b692-ea6f94eb9475,duplicate,exact resend
+32914,b69e7535-af7d-4445-8885-7ef2c72c04c6,duplicate,exact resend
+32944,0725f356-d1b9-4ba3-8154-57947c24dc05,duplicate,exact resend
+32948,939d4e27-511f-4e85-949e-fbcac2f0da1a,duplicate,exact resend
+32997,ce05ccc2-980c-4f54-9ed3-1d68fe0ba656,late_arrival,2 day(s) late
+33015,06b5c981-d581-4115-b884-4cee65c249f5,late_arrival,3 day(s) late
+33019,b764d1cd-7c3c-43ec-a1d1-fe483f2ce30f,late_arrival,3 day(s) late
+33049,0d95e32a-f20b-4e89-be4a-f4fcb6f2de60,malformed,negative_amount
+33053,23f15e24-db15-4604-a2a0-1edb95a401aa,late_arrival,2 day(s) late
+33075,677c2f79-d4ec-4966-870c-dd324ddd26a0,duplicate,exact resend
+33076,d5ec7db1-9b82-4aab-9fe3-de224d867bab,duplicate,exact resend
+33077,5a7f21c3-dffa-408c-bd19-c3ad1dc99be6,duplicate,exact resend
+33078,f0323c11-d94b-4edd-b4f7-7156c6c84d92,duplicate,exact resend
+33079,60bff73f-c1ab-4624-83a9-f75131fcbcef,late_arrival,3 day(s) late
+33080,82051627-6874-48ee-b1dc-61b4c74d4eec,late_arrival,2 day(s) late
+33081,84807eba-34c7-483b-a782-147a1cc12a7b,late_arrival,2 day(s) late
+33082,15a29937-8c0a-4116-baeb-f066cde4c692,late_arrival,2 day(s) late
+33083,ebfc2690-0f05-4703-9043-ad3466846ec3,late_arrival,3 day(s) late
+33084,6f1f7084-cc10-470b-af73-ebdf2385072e,late_arrival,2 day(s) late
+33085,d5b4da30-1659-4016-af07-c4f999298357,late_arrival,2 day(s) late
+33086,acfa7d00-0718-4b40-9f73-42a5f2fd1d3c,late_arrival,3 day(s) late
+33087,b49c8ae2-b662-4713-9a7d-fc18938bfef9,late_arrival,2 day(s) late
+33088,0b9ab0e3-acda-4d36-98e4-890ee82d5ba1,late_arrival,1 day(s) late
+33089,b2656887-a323-4a81-a3e2-241eb04e6b71,late_arrival,1 day(s) late
+33090,f5683b47-362b-4179-af2a-df8fcb23c749,late_arrival,3 day(s) late
+33091,9625c8cc-e711-494a-850e-f50eb385f7ed,late_arrival,2 day(s) late
+33092,e8556cda-c675-4bc4-bf9f-0a5c25944226,late_arrival,3 day(s) late
+33093,ee3c964e-f965-4cbd-aa5e-b247a4e482ac,late_arrival,3 day(s) late
+33094,7d3450fc-51e6-44fb-b366-29485c66e5d9,late_arrival,3 day(s) late
+33095,28ea0960-2da7-412d-8241-20efff47f372,late_arrival,3 day(s) late
+33096,1f2ab60d-d104-4dfb-aace-4b75a7df1433,late_arrival,3 day(s) late
+33097,8eec5ffa-1ad2-4fb0-b112-4f2eed39be5e,late_arrival,2 day(s) late
+33098,ab9f2ba7-6550-46dc-9e28-cdb7b91db476,late_arrival,2 day(s) late
+33099,41c3316e-0b69-4d1e-bc1a-86c5bb28efe4,late_arrival,2 day(s) late
+33100,947cd683-6cd4-4c30-8b43-2542c3afcf84,late_arrival,3 day(s) late
+33101,0618624e-44df-40a4-af95-9137748c6a44,late_arrival,3 day(s) late
+33102,3a2860bc-466d-424b-9d48-c2ca44dda6b6,late_arrival,2 day(s) late
+33103,a7b87ee5-8806-4db0-9438-bbe5c3701284,late_arrival,3 day(s) late
+33104,97f67d0f-53d6-4ec5-a2ce-e665368a75c1,late_arrival,3 day(s) late
+33105,514d1959-3e86-4b85-a8b3-62a964b68e41,late_arrival,3 day(s) late
+33106,1d9c0290-44f4-464e-93f1-388a247ccad9,late_arrival,1 day(s) late
+33107,ce46c183-533e-45b6-ad32-4536bb4ad626,late_arrival,3 day(s) late
+33108,88a623e8-ce0e-4ec5-8cec-4ce3d9c7667d,late_arrival,3 day(s) late
+33109,d0f6d881-510d-4146-b083-d92b7e661b7b,late_arrival,3 day(s) late
+33110,5fa5cfb3-c941-4c06-b88b-ca77e1677910,late_arrival,3 day(s) late
+33111,ad335635-eeda-4b4d-b818-e26f6c4a8c0b,late_arrival,3 day(s) late
+33112,2d7155b0-7ef7-48ac-ad33-da3275b297a2,late_arrival,3 day(s) late
+33113,d5bb5edf-d144-4ad3-acd5-17029d9ce80c,late_arrival,2 day(s) late
+33114,519085c9-c87e-4e72-a8fe-a5d9c0f07778,malformed,invalid_timestamp
+33115,2211c27d-5877-4d1b-a5d1-b30c6a9f1299,late_arrival,3 day(s) late
+33116,b15ed5fd-f175-4446-a5bc-6a7985ba7652,late_arrival,3 day(s) late
+33117,20dd81fa-8ff0-4e81-b9d8-f0987be53ebd,late_arrival,2 day(s) late
+33118,5f8da137-9d54-454e-9c85-a9258e41b1d0,late_arrival,1 day(s) late
+33119,bff19482-d6ed-44e9-9956-fe25647b8678,late_arrival,2 day(s) late

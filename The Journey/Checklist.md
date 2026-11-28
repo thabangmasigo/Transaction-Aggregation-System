@@ -8,6 +8,7 @@
 [] Security Analysis
 [] Load Testing
 [] Stress Testing?
+[] Performance Testing? parquet vs csv, rest vs gRPC?
 
 ## Operational Excellence
 

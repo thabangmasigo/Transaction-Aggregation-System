@@ -12,6 +12,8 @@ A proof of concept for a transaction aggregation system
 
 Both services are Spring Boot 4.1 on Java 25.
 
+Test data: `transaction-generator/` generates synthetic transactions to a file, see its [README](transaction-generator/README.md).
+
 ## Running
 
 ```sh
