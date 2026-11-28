@@ -1,10 +1,10 @@
-package com.transactionaggregation.aggregator;
+package com.transactionaggregation.ingestion;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class TransactionAggregatorServiceApplicationTests {
+class TransactionAggregatorIngestionWorkerApplicationTests {
 
 	@Test
 	void contextLoads() {

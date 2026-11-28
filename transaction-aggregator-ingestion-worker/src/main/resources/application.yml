@@ -4,24 +4,18 @@ server:
 
 spring:
   application:
-    name: transaction-aggregator-service
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
-    username: ${DB_USERNAME:transactions}
-    password: ${DB_PASSWORD:transactions}
-  jpa:
-    open-in-view: false
-    hibernate:
-      # Schema management to be decided (e.g. Flyway/Liquibase); never let Hibernate own the schema.
-      ddl-auto: none
+    name: transaction-aggregator-ingestion-worker
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
-      group-id: ${KAFKA_CONSUMER_GROUP:transaction-aggregator-service}
+      group-id: ${KAFKA_CONSUMER_GROUP:transaction-aggregator-ingestion-worker}
       auto-offset-reset: earliest
       enable-auto-commit: false
 
 transaction-aggregator:
+  # Transformed transactions are sent to the API, which owns storage.
+  aggregation-api:
+    base-url: ${AGGREGATION_API_BASE_URL:http://localhost:8080}
   topics:
     transaction-events: ${TOPIC_TRANSACTION_EVENTS:transaction-events}
     bad-transactions: ${TOPIC_BAD_TRANSACTIONS:bad-transactions}

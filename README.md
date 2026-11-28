@@ -5,9 +5,9 @@ A proof of concept for a transaction aggregation system
 
 | Service | Port | Role |
 |---|---|---|
-| `transaction-aggregation-api` | 8080 | Aggregate querying API (PostgreSQL) |
-| `transaction-aggregator-service` | 8081 (actuator only) | Worker: consumes transaction events from Kafka, normalizes and stores them (PostgreSQL) |
-| `postgres` | 5432 | Transaction storage |
+| `transaction-aggregation-api` | 8080 | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
+| `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Worker: consumes transaction events from Kafka, transforms them and sends them to the API for storage |
+| `postgres` | 5432 | Transaction storage (accessed only through the API) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
 
 Both services are Spring Boot 4.1 on Java 25.

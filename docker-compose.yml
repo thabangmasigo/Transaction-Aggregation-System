@@ -42,20 +42,18 @@ services:
       timeout: 10s
       retries: 10
 
-  transaction-aggregator-service:
-    build: ./transaction-aggregator-service
+  transaction-aggregator-ingestion-worker:
+    build: ./transaction-aggregator-ingestion-worker
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/transactions
-      DB_USERNAME: transactions
-      DB_PASSWORD: transactions
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      AGGREGATION_API_BASE_URL: http://transaction-aggregation-api:8080
     ports:
       - "8081:8081"
     depends_on:
-      postgres:
-        condition: service_healthy
       kafka:
         condition: service_healthy
+      transaction-aggregation-api:
+        condition: service_started
 
   transaction-aggregation-api:
     build: ./transaction-aggregation-api
