@@ -91,3 +91,62 @@ HTTP status:
   ingestion is idempotent the whole batch can be retried.
 
 Errors for the whole request use RFC 9457 problem details (`application/problem+json`).
+
+## Transaction aggregation
+
+`POST /api/v1/transactions/aggregates/query` returns one customer's aggregates over the half-open range
+`[from, to)`, computed from the stored transactions on every request. It's a read, but it's a POST so that
+identifiers such as the customer id and account numbers travel in the body. URLs end up in access logs, traces and
+browser history; bodies don't. Responses carry `Cache-Control: no-store`.
+
+```json
+{
+  "customerId": "CUST00000231",
+  "from": "2026-10-01T00:00:00+02:00",
+  "to": "2026-11-01T00:00:00+02:00",
+  "groupBy": ["TRANSACTION_TYPE", "MONTH"],
+  "filters": { "accountNumbers": ["1000002300"], "directions": ["DEBIT"], "channels": ["POS", "ONLINE"] },
+  "timeZone": "Africa/Johannesburg",
+  "page": 0,
+  "size": 100
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `customerId` | yes | The customer whose transactions are aggregated |
+| `from`, `to` | yes | ISO-8601 date-times with offset; at most 366 days apart (`AGGREGATION_MAX_RANGE_DAYS`) |
+| `groupBy` | no | Up to 3 of `ACCOUNT_NUMBER`, `ACCOUNT_TYPE`, `TRANSACTION_TYPE`, `DIRECTION`, `CHANNEL`, `MERCHANT_NAME`, `MERCHANT_CATEGORY_CODE`, `DAY`, `MONTH`, `YEAR` |
+| `filters` | no | Any of `accountNumbers`, `accountTypes`, `transactionTypes`, `directions`, `channels`, `currencies`; each a list of accepted values |
+| `timeZone` | no | IANA zone for `DAY`/`MONTH`/`YEAR` buckets, default `Africa/Johannesburg` |
+| `page`, `size` | no | Paging over groups; `size` defaults to 100, max 1000 |
+
+`CURRENCY` is always grouped, so amounts in different currencies are never added together.
+
+```json
+{
+  "customerId": "CUST00000231", "from": "2026-09-30T22:00:00Z", "to": "2026-10-31T22:00:00Z",
+  "groupBy": ["TRANSACTION_TYPE", "MONTH", "CURRENCY"], "timeZone": "Africa/Johannesburg",
+  "page": 0, "size": 100, "totalGroups": 2,
+  "groups": [
+    {
+      "dimensions": { "transactionType": "CARD_PURCHASE", "month": "2026-10-01", "currency": "ZAR" },
+      "count": 42, "debitCount": 42, "creditCount": 0,
+      "debitTotal": "8123.4500", "creditTotal": "0.0000", "netAmount": "-8123.4500",
+      "minAmount": "12.0000", "maxAmount": "950.0000", "averageAmount": "193.4155"
+    }
+  ]
+}
+```
+
+- Amounts are decimal strings with 4 decimal places. `netAmount` is `creditTotal - debitTotal`. `averageAmount` is
+  rounded half-even.
+- Time buckets are the first day of the bucket, in `timeZone`. A dimension with no value, e.g. a transaction with no
+  merchant, is `null`; those groups sort last.
+- A `REVERSAL` counts under its own direction; it isn't netted against the transaction it reverses.
+- `from` and `to` are echoed in UTC (same instant as sent).
+- An invalid request gives **400** with a problem detail whose `errors` lists every problem, e.g.
+  `["customerId: must not be blank", "to: must be after from"]`. Errors name fields but never repeat the values sent,
+  so customer ids and account numbers don't leak into error logs.
+- `size` must be between 10 and `AGGREGATION_MAX_PAGE_SIZE`. The app refuses to start if the configured default or
+  maximum page size is below 10.

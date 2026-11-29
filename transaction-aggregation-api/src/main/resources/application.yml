@@ -15,6 +15,12 @@ spring:
 transaction-aggregation:
   ingestion:
     max-batch-size: ${INGESTION_MAX_BATCH_SIZE:1000}
+  aggregation:
+    max-range-days: ${AGGREGATION_MAX_RANGE_DAYS:366}
+    max-dimensions: ${AGGREGATION_MAX_DIMENSIONS:3}
+    default-page-size: ${AGGREGATION_DEFAULT_PAGE_SIZE:100}
+    max-page-size: ${AGGREGATION_MAX_PAGE_SIZE:1000}
+    default-time-zone: ${AGGREGATION_DEFAULT_TIME_ZONE:Africa/Johannesburg}
 
 management:
   endpoints:
