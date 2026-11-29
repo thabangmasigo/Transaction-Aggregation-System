@@ -8,11 +8,13 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
     username: ${DB_USERNAME:transactions}
     password: ${DB_PASSWORD:transactions}
-  jpa:
-    open-in-view: false
-    hibernate:
-      # Schema management to be decided (e.g. Flyway/Liquibase); never let Hibernate own the schema.
-      ddl-auto: none
+  mvc:
+    problemdetails:
+      enabled: true
+
+transaction-aggregation:
+  ingestion:
+    max-batch-size: ${INGESTION_MAX_BATCH_SIZE:1000}
 
 management:
   endpoints:

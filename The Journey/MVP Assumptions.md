@@ -23,4 +23,4 @@ of batch of files for one upload some file name pattern that helps identify a ba
 store a lot of data in one file and we can still query the file in parts. Favour is for parquet to save on storage cost 
 but will have to consider read speeds, parquet read speed advantage is usually due to not having to read all columns, 
 might be more expensive than CSV with requiring a full row of data. Still storage saving might be worth it?
-5. A
+5. Transaction Figerprint may lead to issues when we extend the transaction schema, fingerprints may have mismatches or misleading matches.
