@@ -13,6 +13,8 @@ A proof of concept for a transaction aggregation system
 Both services are Spring Boot 4.1 on Java 25.
 
 Test data: `transaction-generator/` generates synthetic transactions to a file, see its [README](transaction-generator/README.md).
+To run a file through the whole pipeline, publish it to Kafka with the temporary
+`transaction-generator/publish_to_kafka.py` (see [Ingestion worker](#ingestion-worker)).
 
 ## Running
 
@@ -33,6 +35,62 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
   -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e TESTCONTAINERS_RYUK_DISABLED=true \
   eclipse-temurin:25-jdk ./mvnw -B test
 ```
+
+## Ingestion worker
+
+The worker consumes source transaction events from `transaction-events`, transforms them to the canonical format and
+sends them to `POST /api/v1/transactions/batch`, one Kafka poll at a time (up to 500 events, `KAFKA_MAX_POLL_RECORDS`;
+split into API batches of `AGGREGATION_API_BATCH_SIZE`).
+
+- **Events** are JSON objects with the source's snake_case fields (`transaction_id`, `amount`, ...), keyed by
+  `customer_id`. The transform renames fields, trims text and treats blank as missing. It doesn't validate: the API
+  is the single judge of a valid transaction.
+- **Every event is either stored or put on `bad-transactions`** before its offset is committed. A bad transaction
+  carries the `reason` (`UNREADABLE`, `INVALID`, `CONFLICT`, `REJECTED`), the `errors`, the source
+  topic/partition/offset and the original event unchanged, so it can be fixed and replayed.
+- **When the API or Kafka is unavailable** (connection failure, 5xx), the poll is retried with backoff (1s doubling to
+  30s) until it succeeds; nothing is skipped. This is safe because the API stores idempotently. Delivery is at least
+  once, so after a retry a bad transaction can appear twice; the source offset identifies repeats.
+- Logs carry counts and Kafka coordinates only, never transaction content.
+
+### Topics
+
+This system owns both topics, and the worker defines them (`TopicConfiguration`, settings under
+`transaction-aggregator.topics` in its `application.yml`). On startup, before consuming, it creates a missing topic,
+adds partitions when the definition has more, and updates changed settings such as retention. It refuses to start if
+it can't. The broker's auto-creation is off, so no other client can create a topic by accident.
+
+| Topic | Partitions | Retention | Env prefix |
+|---|---|---|---|
+| `transaction-events` | 6 | 7 days (replay window) | `TOPIC_TRANSACTION_EVENTS_` |
+| `bad-transactions` | 3 | 30 days (investigate and replay) | `TOPIC_BAD_TRANSACTIONS_` |
+
+Each topic takes `_PARTITIONS`, `_REPLICAS`, `_MIN_ISR` and `_RETENTION` (e.g. `TOPIC_BAD_TRANSACTIONS_RETENTION=90d`).
+Replicas and min in-sync replicas default to 1 for the single local broker; production needs at least 3 and 2.
+Partitions can only grow: a topic with more partitions than its definition is left as it is (and logged). Adding
+partitions moves keys to other partitions, so a customer's in-flight events may briefly be consumed out of order.
+The replication factor of an existing topic is never changed.
+
+Publishing a generated file (temporary stand-in for the source systems; standard library only, it pipes into the
+Kafka container's console producer):
+
+```sh
+docker compose up -d --build
+python3 transaction-generator/publish_to_kafka.py transaction-generator/output/transactions_2026-10-01_2026-10-31.csv
+python3 transaction-generator/publish_to_kafka.py <file> --limit 100      # first 100 records only
+python3 transaction-generator/publish_to_kafka.py <file> --dry-run | head # print instead of publishing
+```
+
+Reconciling a run against the generator's `.summary.json`:
+
+```sh
+docker compose exec postgres psql -U transactions -d transactions \
+  -c "select currency, direction, count(*), sum(amount) from transactions group by 1, 2 order by 1, 2"
+docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic bad-transactions
+```
+
+With the default generator output, the stored rows match `clean_unique_records` and the per-currency totals, and
+`bad-transactions` holds one event per malformed record.
 
 ## Transaction ingestion
 

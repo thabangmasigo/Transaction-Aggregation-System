@@ -11,14 +11,43 @@ spring:
       group-id: ${KAFKA_CONSUMER_GROUP:transaction-aggregator-ingestion-worker}
       auto-offset-reset: earliest
       enable-auto-commit: false
+      # One poll is sent to the API as one batch, so keep this at or below the batch size.
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:500}
+    producer:
+      # Bad transactions must be durably written before the source offsets are committed.
+      acks: all
+    admin:
+      # Don't start against topics that don't match their definition, and apply setting changes to existing topics.
+      fail-fast: true
+      modify-topic-configs: true
+  http:
+    clients:
+      connect-timeout: ${AGGREGATION_API_CONNECT_TIMEOUT:5s}
+      read-timeout: ${AGGREGATION_API_READ_TIMEOUT:30s}
 
 transaction-aggregator:
   # Transformed transactions are sent to the API, which owns storage.
   aggregation-api:
     base-url: ${AGGREGATION_API_BASE_URL:http://localhost:8080}
+    batch-size: ${AGGREGATION_API_BATCH_SIZE:500}
+  # Owned by this system: created and kept in line on startup (see TopicConfiguration). Replication defaults suit the
+  # single local broker; production needs replicas >= 3 and min-in-sync-replicas 2.
   topics:
-    transaction-events: ${TOPIC_TRANSACTION_EVENTS:transaction-events}
-    bad-transactions: ${TOPIC_BAD_TRANSACTIONS:bad-transactions}
+    transaction-events:
+      name: ${TOPIC_TRANSACTION_EVENTS:transaction-events}
+      # Upper bound on consumer parallelism; partitions can be added later but never removed.
+      partitions: ${TOPIC_TRANSACTION_EVENTS_PARTITIONS:6}
+      replicas: ${TOPIC_TRANSACTION_EVENTS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_TRANSACTION_EVENTS_MIN_ISR:1}
+      # Replay window: covers an outage of the worker or the API.
+      retention: ${TOPIC_TRANSACTION_EVENTS_RETENTION:7d}
+    bad-transactions:
+      name: ${TOPIC_BAD_TRANSACTIONS:bad-transactions}
+      partitions: ${TOPIC_BAD_TRANSACTIONS_PARTITIONS:3}
+      replicas: ${TOPIC_BAD_TRANSACTIONS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_BAD_TRANSACTIONS_MIN_ISR:1}
+      # Kept long enough to investigate, fix and replay.
+      retention: ${TOPIC_BAD_TRANSACTIONS_RETENTION:30d}
 
 management:
   endpoints:

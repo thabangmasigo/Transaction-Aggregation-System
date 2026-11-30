@@ -27,7 +27,9 @@ but will have to consider read speeds, parquet read speed advantage is usually d
 might be more expensive than CSV with requiring a full row of data. Still storage saving might be worth it?
 5. Transaction Figerprint may lead to issues when we extend the transaction schema, fingerprints may have mismatches or 
 misleading matches.
-6. 
+6. For bad transactions need to think about including a source identifier in the headers, this will allow consumers to 
+filter by their identifier ensuring noone reads updates they are not interested in. Should also think about if we want 
+to return updates in general so the source knows if events have been processed or not.
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
@@ -50,3 +52,20 @@ the authenticated token, which also stops one customer querying another. Only st
 permission may name a customer.
 8. Future: filter by opaque account references instead of raw account numbers. This needs an account reference
 mapping, and request bodies must never be logged.
+
+Ingestion worker decisions:
+1. Source events are the source records as JSON with snake_case fields, keyed by customer_id so one customer's events
+stay ordered on one partition. The worker only renames fields and tidies values; the API alone validates, so the two
+can never disagree about what's valid.
+2. Each event ends up stored or on the bad-transactions topic (with the reason and the original event) before its
+offset is committed. Bad transactions (INVALID, CONFLICT) don't block the partition.
+3. Infrastructure failures (API down, 5xx, Kafka unavailable) retry the whole poll with backoff, forever. A long
+outage blocks consumption, and lag grows instead of transactions being dropped. Alert on consumer lag.
+4. Delivery to bad-transactions is at least once; repeats can be recognised by source topic/partition/offset.
+5. The system owns its topics, so the ingestion worker defines and creates them on startup (partitions, replication,
+min ISR, retention), and the broker's auto-creation is off. Partitions start at 6 for transaction-events (the cap
+on consumer parallelism, sized above peak ~20M/day) and can only grow. Growing them remaps keys, so do it in a quiet
+period. A platform team with its own topic provisioning (e.g. Terraform or a GitOps operator) would replace this,
+with the worker only verifying.
+6. Future: a replay path for fixed bad transactions, and reconciliation of source totals against stored totals
+(today done by hand against the generator's summary).

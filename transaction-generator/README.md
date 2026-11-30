@@ -12,6 +12,10 @@ python3 generate_transactions.py --help               # all options
 
 Output goes to `output/` (git-ignored). The same `--seed` and options always give the same output.
 
+`publish_to_kafka.py` (temporary, until real source systems exist) publishes a generated `.csv` or `.jsonl` file to
+the `transaction-events` topic of the docker compose Kafka, one JSON event per record keyed by `customer_id`. See
+the [root README](../README.md#ingestion-worker).
+
 ## Volumes
 
 Defaults follow `The Journey/MVP Assumptions.md`:
