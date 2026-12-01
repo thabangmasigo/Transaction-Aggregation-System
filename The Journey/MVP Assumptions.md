@@ -30,6 +30,7 @@ misleading matches.
 6. For bad transactions need to think about including a source identifier in the headers, this will allow consumers to 
 filter by their identifier ensuring noone reads updates they are not interested in. Should also think about if we want 
 to return updates in general so the source knows if events have been processed or not.
+7. Reader vs Writer instance
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
