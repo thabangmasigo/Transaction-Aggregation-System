@@ -1,0 +1,192 @@
+# Unit tests for alerts.yml, run with:
+#   docker run --rm --entrypoint promtool -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+#     prom/prometheus:v3.1.0 test rules /etc/prometheus/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: lag that the worker is clearing quickly doesn't alert
+    interval: 1m
+    input_series:
+      - series: 'kafka_consumergroup_lag{consumergroup="transaction-aggregator-ingestion-worker",topic="transaction-events",partition="0"}'
+        values: "300x20"
+      - series: 'ingestion_events_total{outcome="created"}'
+        values: "0+6000x20" # 100 events/s, so 300 waiting clear in 3 s
+      - series: "ingestion_last_success_seconds"
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ConsumerLagBehind
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: IngestionStalled
+        exp_alerts: []
+
+  - name: lag growing faster than the worker processes alerts, first as a warning then as critical
+    interval: 1m
+    input_series:
+      - series: 'kafka_consumergroup_lag{consumergroup="transaction-aggregator-ingestion-worker",topic="transaction-events",partition="0"}'
+        values: "0+1000x40"
+      - series: 'ingestion_events_total{outcome="created"}'
+        values: "0+600x40" # 10 events/s
+      - series: "ingestion_last_success_seconds"
+        values: "0+60x40"
+    promql_expr_test:
+      - expr: ingestion:catch_up_seconds
+        eval_time: 10m
+        exp_samples:
+          - labels: "ingestion:catch_up_seconds"
+            value: 1000 # 10000 waiting / 10 per second
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ConsumerLagBehind
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ConsumerLagBehind
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Ingestion is more than a minute behind
+              description: >-
+                10k events waiting;
+                at the current pace that takes 16m 40s to clear.
+                Transactions are stored late and aggregates are stale.
+      - eval_time: 10m
+        alertname: ConsumerLagCritical
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: ConsumerLagCritical
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Ingestion is more than 15 minutes behind
+              description: Clearing the backlog takes 41m 40s at the current pace. Consider adding workers (up to the partition count).
+
+  - name: a worker that stops finishing polls while events wait is stalled
+    interval: 1m
+    input_series:
+      - series: 'kafka_consumergroup_lag{consumergroup="transaction-aggregator-ingestion-worker",topic="transaction-events",partition="0"}'
+        values: "500x15"
+      - series: "ingestion_last_success_seconds"
+        values: "0x15" # last success at t=0, nothing since
+      - series: "ingestion_retries_total"
+        values: "0+3x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: IngestionStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: IngestionStalled
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "The worker has events waiting but hasn't finished a poll in 10m 0s"
+              description: "Check ingestion_retries_total and the worker logs: usually the API or Kafka is unavailable."
+      - eval_time: 10m
+        alertname: IngestionRetrying
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: The worker has been retrying polls for over 5 minutes
+              description: >-
+                6 failed attempts in the last 2 minutes. The API or Kafka is failing; nothing is lost,
+                but ingestion is held back until it recovers.
+
+  - name: a high share of bad transactions and any conflict alert
+    interval: 1m
+    input_series:
+      - series: 'ingestion_events_total{outcome="created"}'
+        values: "0+900x40"
+      - series: 'ingestion_events_total{outcome="invalid"}'
+        values: "0+90x40" # ~9%
+      - series: 'ingestion_events_total{outcome="conflict"}'
+        values: "0x20 1x20"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: BadTransactionRateHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "9.091% of transaction events can't be stored"
+              description: "Well above the usual ~0.5%. A source is probably sending a new or broken format; see the bad-transactions topic."
+      - eval_time: 10m
+        alertname: TransactionConflicts
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TransactionConflicts
+        exp_alerts:
+          - exp_labels: { severity: warning, outcome: conflict }
+            exp_annotations:
+              summary: "1 transactions conflict with stored ones"
+              description: "A source resent an id or source reference with different content. Needs reconciliation; details on the bad-transactions topic."
+
+  - name: a service that stops answering scrapes is down
+    interval: 1m
+    input_series:
+      - series: 'up{job="api", instance="transaction-aggregation-api:8090"}'
+        values: "1 1 0 0 0 0"
+      - series: 'probe_success{job="health", service="transaction-aggregator-ingestion-worker", instance="http://transaction-aggregator-ingestion-worker:8081/actuator/health"}'
+        values: "1 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: api, instance: "transaction-aggregation-api:8090" }
+            exp_annotations:
+              summary: api is not answering metrics scrapes
+              description: "Prometheus can't scrape transaction-aggregation-api:8090. The process is down, restarting, or unreachable."
+      - eval_time: 4m
+        alertname: ServiceUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: health
+              service: transaction-aggregator-ingestion-worker
+              instance: http://transaction-aggregator-ingestion-worker:8081/actuator/health
+            exp_annotations:
+              summary: transaction-aggregator-ingestion-worker reports itself unhealthy
+              description: >-
+                http://transaction-aggregator-ingestion-worker:8081/actuator/health isn't answering 200. Check which component is DOWN there
+                (the API needs its database, the worker needs Kafka).
+
+  - name: slow and failing API requests alert
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="transaction-aggregation-api", uri="/api/v1/transactions/batch", status="200"}'
+        values: "0+95x20"
+      - series: 'http_server_requests_seconds_count{application="transaction-aggregation-api", uri="/api/v1/transactions/batch", status="503"}'
+        values: "0+5x20"
+      - series: 'http_server_requests_seconds_bucket{application="transaction-aggregation-api", uri="/api/v1/transactions/batch", le="0.5"}'
+        values: "0+50x20"
+      - series: 'http_server_requests_seconds_bucket{application="transaction-aggregation-api", uri="/api/v1/transactions/batch", le="1"}'
+        values: "0+100x20"
+      - series: 'http_server_requests_seconds_bucket{application="transaction-aggregation-api", uri="/api/v1/transactions/batch", le="+Inf"}'
+        values: "0+100x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ApiErrorRateHigh
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "5% of API requests fail with a 5xx"
+      - eval_time: 15m
+        alertname: ApiLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, uri: /api/v1/transactions/batch }
+            exp_annotations:
+              summary: "p95 latency of /api/v1/transactions/batch is 950ms (target 500 ms)"
+
+  - name: a short outage that has recovered doesn't alert on retries
+    interval: 1m
+    input_series:
+      - series: "ingestion_retries_total"
+        values: "0 2 4 6 6 6 6 6 6 6 6" # retried for 3 minutes, then recovered
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: IngestionRetrying
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: IngestionRetrying
+        exp_alerts: []

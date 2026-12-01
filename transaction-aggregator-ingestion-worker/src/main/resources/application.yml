@@ -53,8 +53,21 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+      # Internal port only; components show which dependency is failing.
+      show-components: always
+      group:
+        # Not ready without Kafka; liveness stays independent so an unreachable broker doesn't cause restarts.
+        readiness:
+          include: readinessState,kafka
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # Histograms so the latency of calls to the API can be shown as percentiles.
+      percentiles-histogram:
+        http.client.requests: true

@@ -1,0 +1,152 @@
+# Alert rules. Thresholds follow the targets in "The Journey/RequirementsGathering.md" (ingestion within seconds,
+# API p95 < 500 ms) and the generator's baseline of ~0.5% malformed records. Tune them against real traffic.
+# severity: critical pages someone now; warning needs attention within working hours.
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is not answering metrics scrapes"
+          description: "Prometheus can't scrape {{ $labels.instance }}. The process is down, restarting, or unreachable."
+
+      - alert: ServiceUnhealthy
+        expr: probe_success{job="health"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} reports itself unhealthy"
+          description: >-
+            {{ $labels.instance }} isn't answering 200. Check which component is DOWN there
+            (the API needs its database, the worker needs Kafka).
+
+  - name: ingestion
+    rules:
+      - record: ingestion:consumer_lag:sum
+        expr: sum(kafka_consumergroup_lag{consumergroup="transaction-aggregator-ingestion-worker", topic="transaction-events"})
+
+      - record: ingestion:events_processed:rate5m
+        expr: sum(rate(ingestion_events_total[5m]))
+
+      # How long the worker needs to clear the backlog at its current pace: lag in time rather than in events.
+      # +Inf when it isn't processing at all.
+      - record: ingestion:catch_up_seconds
+        expr: ingestion:consumer_lag:sum / ingestion:events_processed:rate5m
+
+      - alert: ConsumerLagBehind
+        # catch_up_seconds first: `and` keeps the left side, which becomes $value.
+        expr: ingestion:catch_up_seconds > 60 and ingestion:consumer_lag:sum > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ingestion is more than a minute behind"
+          description: >-
+            {{ with query "ingestion:consumer_lag:sum" }}{{ . | first | value | humanize }}{{ end }} events waiting;
+            at the current pace that takes {{ $value | humanizeDuration }} to clear.
+            Transactions are stored late and aggregates are stale.
+
+      - alert: ConsumerLagCritical
+        expr: ingestion:catch_up_seconds > 900 and ingestion:consumer_lag:sum > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ingestion is more than 15 minutes behind"
+          description: "Clearing the backlog takes {{ $value | humanizeDuration }} at the current pace. Consider adding workers (up to the partition count)."
+
+      - alert: IngestionStalled
+        expr: (time() - max(ingestion_last_success_seconds)) > 300 and on() ingestion:consumer_lag:sum > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The worker has events waiting but hasn't finished a poll in {{ $value | humanizeDuration }}"
+          description: "Check ingestion_retries_total and the worker logs: usually the API or Kafka is unavailable."
+
+      - alert: IngestionRetrying
+        # Retries in the last 2 minutes, sustained for 5: while failing, the worker retries at least every 30 s, so
+        # this fires only for an outage of about 5 minutes or more, and clears within 2 minutes of recovery.
+        expr: increase(ingestion_retries_total[2m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The worker has been retrying polls for over 5 minutes"
+          description: >-
+            {{ $value | humanize }} failed attempts in the last 2 minutes. The API or Kafka is failing; nothing is lost,
+            but ingestion is held back until it recovers.
+
+      - alert: BatchRejected
+        expr: increase(ingestion_events_total{outcome="rejected"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The API rejected whole batches from the worker"
+          description: >-
+            {{ $value | humanize }} events went to bad-transactions because their batch got a 4xx. This is a
+            contract mismatch between worker and API (e.g. batch size above the API limit), not bad data.
+
+      - alert: BadTransactionRateHigh
+        expr: >-
+          sum(rate(ingestion_events_total{outcome=~"unreadable|invalid|conflict|rejected"}[15m]))
+            / sum(rate(ingestion_events_total[15m])) > 0.02
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of transaction events can't be stored"
+          description: "Well above the usual ~0.5%. A source is probably sending a new or broken format; see the bad-transactions topic."
+
+      - alert: TransactionConflicts
+        expr: increase(ingestion_events_total{outcome="conflict"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} transactions conflict with stored ones"
+          description: "A source resent an id or source reference with different content. Needs reconciliation; details on the bad-transactions topic."
+
+  - name: api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: >-
+          sum(rate(http_server_requests_seconds_count{application="transaction-aggregation-api", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{application="transaction-aggregation-api"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail with a 5xx"
+
+      - alert: ApiLatencyHigh
+        expr: >-
+          histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application="transaction-aggregation-api", uri=~"/api/.*"}[5m]))) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency of {{ $labels.uri }} is {{ $value | humanizeDuration }} (target 500 ms)"
+
+      - alert: DatabasePoolSaturated
+        expr: max(hikaricp_connections_pending{application="transaction-aggregation-api"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requests are waiting for a database connection"
+          description: "{{ $value }} waiting. The database is slow or the pool is too small for the load."
+
+  - name: jvm
+    rules:
+      - alert: JvmMemoryPressure
+        # Old generation still in use after GC, as a share of its maximum: sustained high values precede OutOfMemoryError.
+        expr: max by (application) (jvm_gc_live_data_size_bytes / jvm_gc_max_data_size_bytes) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.application }} keeps {{ $value | humanizePercentage }} of its heap after GC"

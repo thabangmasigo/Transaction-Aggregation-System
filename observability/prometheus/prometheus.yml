@@ -1,0 +1,49 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Application metrics (Micrometer), from each service's management port.
+  - job_name: api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["transaction-aggregation-api:8090"]
+
+  - job_name: worker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["transaction-aggregator-ingestion-worker:8081"]
+
+  # Consumer lag and topic offsets as the broker sees them, so lag is still reported when the worker is down.
+  - job_name: kafka-exporter
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
+
+  # Health endpoints probed from outside: a service can be running (up == 1) but unhealthy, e.g. the API without
+  # its database. /actuator/health answers 503 when any component is DOWN.
+  - job_name: health
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://transaction-aggregation-api:8090/actuator/health
+          - http://transaction-aggregator-ingestion-worker:8081/actuator/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        regex: http://([^:]+):.*
+        target_label: service
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

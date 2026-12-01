@@ -2,6 +2,7 @@ package com.transactionaggregation.ingestion;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.transactionaggregation.ingestion.api.AggregationApiClient;
@@ -38,13 +39,16 @@ class TransactionEventListener {
 
 	private final BadTransactionPublisher badTransactions;
 
+	private final WorkerMetrics metrics;
+
 	private final int batchSize;
 
 	TransactionEventListener(SourceTransactionMapper mapper, AggregationApiClient api,
-			BadTransactionPublisher badTransactions, WorkerProperties properties) {
+			BadTransactionPublisher badTransactions, WorkerMetrics metrics, WorkerProperties properties) {
 		this.mapper = mapper;
 		this.api = api;
 		this.badTransactions = badTransactions;
+		this.metrics = metrics;
 		this.batchSize = properties.aggregationApi().batchSize();
 	}
 
@@ -73,6 +77,7 @@ class TransactionEventListener {
 		logger.info("Processed {} transaction events: {} stored, {} duplicate, {} unreadable, {} invalid, "
 				+ "{} conflict, {} rejected", tally.events, tally.created, tally.duplicate, tally.unreadable,
 				tally.invalid, tally.conflict, tally.rejected);
+		this.metrics.processed(tally.counts());
 	}
 
 	private void send(List<ConsumerRecord<String, String>> events, List<CanonicalTransaction> transactions,
@@ -133,6 +138,12 @@ class TransactionEventListener {
 		Tally(int events, int unreadable) {
 			this.events = events;
 			this.unreadable = unreadable;
+		}
+
+		Map<WorkerMetrics.Outcome, Integer> counts() {
+			return Map.of(WorkerMetrics.Outcome.CREATED, this.created, WorkerMetrics.Outcome.DUPLICATE, this.duplicate,
+					WorkerMetrics.Outcome.UNREADABLE, this.unreadable, WorkerMetrics.Outcome.INVALID, this.invalid,
+					WorkerMetrics.Outcome.CONFLICT, this.conflict, WorkerMetrics.Outcome.REJECTED, this.rejected);
 		}
 
 	}

@@ -14,5 +14,6 @@ RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 COPY --from=build /workspace/app.jar app.jar
 USER app
-EXPOSE 8080
+# 8080: API, 8090: actuator (health, metrics), kept off the public port.
+EXPOSE 8080 8090
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

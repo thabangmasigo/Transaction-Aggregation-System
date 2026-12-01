@@ -23,11 +23,29 @@ transaction-aggregation:
     default-time-zone: ${AGGREGATION_DEFAULT_TIME_ZONE:Africa/Johannesburg}
 
 management:
+  # Actuator on its own port, so health and metrics are reachable by infrastructure but never exposed with the API.
+  server:
+    port: ${MANAGEMENT_PORT:8090}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+      # Internal port only; components show which dependency is failing.
+      show-components: always
+      group:
+        # Not ready without the database, so traffic is held back; liveness stays independent so it isn't restarted.
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # Histograms so latency percentiles (the p95 < 500 ms target) can be computed across instances.
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s

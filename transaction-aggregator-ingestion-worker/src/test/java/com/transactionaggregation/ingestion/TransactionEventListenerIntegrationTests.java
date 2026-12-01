@@ -22,6 +22,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.config.TopicConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,9 @@ class TransactionEventListenerIntegrationTests {
 
 	@Autowired
 	private JsonMapper jsonMapper;
+
+	@Autowired
+	private MeterRegistry meterRegistry;
 
 	@MockitoBean
 	private AggregationApiClient api;
@@ -103,6 +107,16 @@ class TransactionEventListenerIntegrationTests {
 		}
 	}
 
+	@Autowired
+	private org.springframework.boot.health.contributor.HealthIndicator kafka;
+
+	@Test
+	void isHealthyWhenKafkaIsReachableAndTheListenerRuns() {
+		org.springframework.boot.health.contributor.Health health = this.kafka.health(true);
+		assertThat(health.getStatus()).isEqualTo(org.springframework.boot.health.contributor.Status.UP);
+		assertThat(health.getDetails()).containsEntry("brokers", 1).containsEntry("listeners", 1);
+	}
+
 	@Test
 	void sendsTransformedTransactionsToTheApiInBatches() {
 		answerEveryTransactionWith("SUCCESS", "CREATED");
@@ -138,6 +152,8 @@ class TransactionEventListenerIntegrationTests {
 			}).toList();
 		});
 
+		Map<String, Double> before = outcomeCounts();
+
 		publish("not json");
 		publish(event(invalid, "-1.00"));
 		publish(event(UUID.randomUUID().toString(), "5.00"));
@@ -156,6 +172,13 @@ class TransactionEventListenerIntegrationTests {
 		assertThat(bad.get(2).transactionId()).isEqualTo(conflict);
 		// The unreadable event never reaches the API.
 		assertThat(sentTransactions()).hasSize(3);
+		await().untilAsserted(() -> {
+			Map<String, Double> after = outcomeCounts();
+			assertThat(after.get("unreadable") - before.get("unreadable")).isEqualTo(1);
+			assertThat(after.get("invalid") - before.get("invalid")).isEqualTo(1);
+			assertThat(after.get("conflict") - before.get("conflict")).isEqualTo(1);
+			assertThat(after.get("created") - before.get("created")).isEqualTo(1);
+		});
 	}
 
 	@Test
@@ -183,11 +206,23 @@ class TransactionEventListenerIntegrationTests {
 			return List.of(result(0, batch.getFirst().transactionId(), "SUCCESS", "CREATED", List.of()));
 		});
 		String id = UUID.randomUUID().toString();
+		double retriesBefore = this.meterRegistry.get("ingestion.retries").counter().count();
 
 		publish(event(id, "1.00"));
 
 		await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(attempts).containsExactly(id, id, id));
 		assertThat(badTransactions(0)).isEmpty();
+		assertThat(this.meterRegistry.get("ingestion.retries").counter().count() - retriesBefore).isEqualTo(2);
+		assertThat(this.meterRegistry.get("ingestion.last.success").gauge().value())
+			.isCloseTo(java.time.Instant.now().getEpochSecond(), org.assertj.core.data.Offset.offset(60.0));
+	}
+
+	private Map<String, Double> outcomeCounts() {
+		Map<String, Double> counts = new java.util.HashMap<>();
+		for (String outcome : List.of("created", "duplicate", "unreadable", "invalid", "conflict", "rejected")) {
+			counts.put(outcome, this.meterRegistry.get("ingestion.events").tag("outcome", outcome).counter().count());
+		}
+		return counts;
 	}
 
 	private void answerEveryTransactionWith(String status, String outcome) {

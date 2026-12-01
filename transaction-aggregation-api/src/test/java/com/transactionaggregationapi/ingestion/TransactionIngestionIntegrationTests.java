@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.transactionaggregationapi.TestcontainersConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,6 +42,9 @@ class TransactionIngestionIntegrationTests {
 	@Autowired
 	private JdbcClient jdbc;
 
+	@Autowired
+	private MeterRegistry meterRegistry;
+
 	private int sourceReference;
 
 	@BeforeEach
@@ -69,6 +73,31 @@ class TransactionIngestionIntegrationTests {
 			.singleRow();
 		assertThat(row.get("amount").toString()).isEqualTo("622.4500");
 		assertThat(row).containsEntry("currency", "ZAR").containsEntry("direction", "DEBIT");
+	}
+
+	@Test
+	void countsEachTransactionByOutcome() throws Exception {
+		Map<String, Double> before = outcomeCounts();
+		Map<String, Object> stored = transaction();
+		ingest(stored).andExpect(status().isOk());
+		Map<String, Object> conflicting = new HashMap<>(stored);
+		conflicting.put("amount", "1.00");
+
+		ingest(transaction(), stored, with(transaction(), "currency", "ZZZ"), conflicting).andExpect(status().isOk());
+
+		Map<String, Double> after = outcomeCounts();
+		assertThat(after.get("created") - before.get("created")).isEqualTo(2);
+		assertThat(after.get("duplicate") - before.get("duplicate")).isEqualTo(1);
+		assertThat(after.get("invalid") - before.get("invalid")).isEqualTo(1);
+		assertThat(after.get("conflict") - before.get("conflict")).isEqualTo(1);
+	}
+
+	private Map<String, Double> outcomeCounts() {
+		Map<String, Double> counts = new HashMap<>();
+		for (String outcome : List.of("created", "duplicate", "invalid", "conflict")) {
+			counts.put(outcome, this.meterRegistry.get("ingestion.transactions").tag("outcome", outcome).counter().count());
+		}
+		return counts;
 	}
 
 	@Test

@@ -5,7 +5,7 @@ A proof of concept for a transaction aggregation system
 
 | Service | Port | Role |
 |---|---|---|
-| `transaction-aggregation-api` | 8080 | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
+| `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
 | `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Worker: consumes transaction events from Kafka, transforms them and sends them to the API for storage |
 | `postgres` | 5432 | Transaction storage (accessed only through the API) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
@@ -22,7 +22,8 @@ To run a file through the whole pipeline, publish it to Kafka with the temporary
 docker compose up -d --build
 ```
 
-Health checks: `http://localhost:8080/actuator/health` and `http://localhost:8081/actuator/health`.
+Health checks: `http://localhost:8090/actuator/health` (API) and `http://localhost:8081/actuator/health` (worker).
+Dashboards and alerts: see [Observability](#observability).
 
 To run a service from the IDE instead, start only the infrastructure (`docker compose up -d postgres kafka`); the defaults in each `application.yml` point at `localhost`.
 
@@ -35,6 +36,62 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
   -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -e TESTCONTAINERS_RYUK_DISABLED=true \
   eclipse-temurin:25-jdk ./mvnw -B test
 ```
+
+## Observability
+
+| | URL | |
+|---|---|---|
+| Grafana | http://localhost:3000 | "Transaction Aggregation" dashboard (anonymous view; admin/admin to edit) |
+| Prometheus | http://localhost:9090 | Metrics, alert rules and their state (`/alerts`) |
+| Alertmanager | http://localhost:9093 | Firing alerts; no notification receiver configured locally |
+
+Config is in `observability/`. Each service exposes `/actuator/prometheus` and `/actuator/health` on its management
+port (API 8090, worker 8081), never on the public API port.
+
+**Health.** `/actuator/health` lists its components: the API needs its database (`db`), the worker needs Kafka
+reachable with its listener running (`kafka`). These are in the readiness group only, so a lost dependency takes an
+instance out of traffic without restarting it. blackbox-exporter probes both endpoints, so Prometheus sees a service
+that is running but unhealthy, not just one that is down.
+
+**Metrics** (beyond JVM, HTTP, database pool and Kafka client metrics):
+
+| Metric | From | Meaning |
+|---|---|---|
+| `kafka_consumergroup_lag` | kafka-exporter | Events waiting per partition, as the broker sees it (still reported when the worker is down) |
+| `ingestion_events_total{outcome}` | worker | Events by outcome: `created`, `duplicate`, `unreadable`, `invalid`, `conflict`, `rejected` |
+| `ingestion_retries_total` | worker | Failed attempts at a poll that will be retried (API or Kafka unavailable) |
+| `ingestion_last_success_seconds` | worker | When a poll last completed (Unix time) |
+| `ingestion_transactions_total{outcome}` | API | Transactions by outcome, counted after commit |
+| `ingestion_batch_size` | API | Transactions per ingestion request |
+
+**Alerts** (`observability/prometheus/alerts.yml`; `critical` pages, `warning` waits for working hours):
+
+| Alert | Severity | Fires when |
+|---|---|---|
+| `ServiceDown` | critical | A service doesn't answer scrapes for 1 minute |
+| `ServiceUnhealthy` | critical | A health endpoint isn't 200 for 2 minutes |
+| `ConsumerLagBehind` | warning | Clearing the backlog at the current pace would take over 1 minute, for 5 minutes |
+| `ConsumerLagCritical` | critical | ... over 15 minutes, for 10 minutes |
+| `IngestionStalled` | critical | Events are waiting but no poll has completed for 5 minutes |
+| `IngestionRetrying` | warning | The worker has been retrying for about 5 minutes |
+| `BatchRejected` | critical | The API rejected whole batches (worker/API contract mismatch) |
+| `BadTransactionRateHigh` | warning | Over 2% of events can't be stored, for 15 minutes (usual: ~0.5%) |
+| `TransactionConflicts` | warning | Any transaction conflicts with a stored one (needs reconciliation) |
+| `ApiErrorRateHigh` | critical | Over 1% of API requests fail with a 5xx, for 5 minutes |
+| `ApiLatencyHigh` | warning | An endpoint's p95 is over 500 ms, for 10 minutes |
+| `DatabasePoolSaturated` | warning | Requests wait for a database connection, for 5 minutes |
+| `JvmMemoryPressure` | warning | Over 90% of the heap stays in use after GC, for 10 minutes |
+
+Lag is alerted on as time ("how long to catch up at the current pace"), not as a count of events, so the
+thresholds hold at both quiet and payday volumes. The rules have unit tests:
+
+```sh
+docker run --rm --entrypoint promtool -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+  prom/prometheus:v3.1.0 test rules /etc/prometheus/alerts.test.yml
+```
+
+To get notified, add a receiver (Slack, PagerDuty, ...) in `observability/alertmanager/alertmanager.yml`; the file
+shows how.
 
 ## Ingestion worker
 
