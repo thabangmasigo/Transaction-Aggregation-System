@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class TransactionAggregatorIngestionWorkerApplication {
 
-	static void main(String[] args) {
+	static void main(final String[] args) {
 		SpringApplication.run(TransactionAggregatorIngestionWorkerApplication.class, args);
 	}
 

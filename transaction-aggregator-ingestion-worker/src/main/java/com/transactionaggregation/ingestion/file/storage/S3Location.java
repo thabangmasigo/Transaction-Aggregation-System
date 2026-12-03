@@ -1,7 +1,5 @@
 package com.transactionaggregation.ingestion.file.storage;
 
-import jakarta.validation.constraints.NotNull;
-
 /** An object in S3, written {@code s3://bucket/key}. */
 public record S3Location(String bucket, String key) {
 
@@ -11,7 +9,7 @@ public record S3Location(String bucket, String key) {
 		}
 	}
 
-	public static S3Location parse(String location) {
+	public static S3Location parse(final String location) {
 		if (location == null || !location.startsWith("s3://")) {
 			throw new IllegalArgumentException("must be an s3://bucket/key location");
 		}

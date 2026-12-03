@@ -12,6 +12,7 @@ The topic is owned and created by the ingestion worker, so start it first (`dock
   python3 publish_to_kafka.py output/transactions.jsonl --limit 100
   python3 publish_to_kafka.py output/transactions.csv --dry-run | head
 """
+
 import argparse
 import csv
 import json
@@ -30,7 +31,9 @@ def parse_args(argv):
     parser.add_argument("file", type=Path, help="a .csv or .jsonl file written by generate_transactions.py")
     parser.add_argument("--topic", default="transaction-events", help="topic to publish to (default: %(default)s)")
     parser.add_argument("--limit", type=int, help="publish only the first N records")
-    parser.add_argument("--service", default="kafka", help="docker compose service running Kafka (default: %(default)s)")
+    parser.add_argument(
+        "--service", default="kafka", help="docker compose service running Kafka (default: %(default)s)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print key<TAB>value lines instead of publishing")
     return parser.parse_args(argv)
 
@@ -42,8 +45,8 @@ def events(path):
             for row in csv.DictReader(file):
                 yield row.get("customer_id") or "", json.dumps(row, ensure_ascii=False)
         elif path.suffix == ".jsonl":
-            for line in file:
-                line = line.strip()
+            for raw in file:
+                line = raw.strip()
                 if not line:
                     continue
                 try:
@@ -58,9 +61,9 @@ def events(path):
             sys.exit(f"Unsupported file type {path.suffix}: expected .csv or .jsonl")
 
 
-def compose(*args, **kwargs):
+def compose(*args, check=True, **kwargs):
     command = ["docker", "compose", "-f", str(REPO_ROOT / "docker-compose.yml"), "exec", "-T", *args]
-    return subprocess.run(command, **kwargs)
+    return subprocess.run(command, check=check, **kwargs)
 
 
 def main(argv=None):
@@ -74,18 +77,49 @@ def main(argv=None):
                 break
         return
 
-    topics = compose(args.service, f"{KAFKA_BIN}/kafka-topics.sh", "--bootstrap-server", BOOTSTRAP, "--list",
-                     check=True, capture_output=True, text=True).stdout.split()
+    topics = compose(
+        args.service,
+        f"{KAFKA_BIN}/kafka-topics.sh",
+        "--bootstrap-server",
+        BOOTSTRAP,
+        "--list",
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
     if args.topic not in topics:
-        sys.exit(f"Topic {args.topic} doesn't exist. It's created by the ingestion worker on startup: "
-                 "start it with `docker compose up -d` and try again.")
+        sys.exit(
+            f"Topic {args.topic} doesn't exist. It's created by the ingestion worker on startup: "
+            "start it with `docker compose up -d` and try again."
+        )
 
     producer = subprocess.Popen(
-        ["docker", "compose", "-f", str(REPO_ROOT / "docker-compose.yml"), "exec", "-T", args.service,
-         f"{KAFKA_BIN}/kafka-console-producer.sh", "--bootstrap-server", BOOTSTRAP, "--topic", args.topic,
-         "--property", "parse.key=true", "--property", f"key.separator={SEPARATOR}",
-         "--producer-property", "acks=all", "--producer-property", "linger.ms=20"],
-        stdin=subprocess.PIPE, text=True, encoding="utf-8")
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(REPO_ROOT / "docker-compose.yml"),
+            "exec",
+            "-T",
+            args.service,
+            f"{KAFKA_BIN}/kafka-console-producer.sh",
+            "--bootstrap-server",
+            BOOTSTRAP,
+            "--topic",
+            args.topic,
+            "--property",
+            "parse.key=true",
+            "--property",
+            f"key.separator={SEPARATOR}",
+            "--producer-property",
+            "acks=all",
+            "--producer-property",
+            "linger.ms=20",
+        ],
+        stdin=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
     count = 0
     try:
         for key, value in events(args.file):

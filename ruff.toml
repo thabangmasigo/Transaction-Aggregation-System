@@ -1,0 +1,27 @@
+# Lint and format rules for the Python tooling (transaction-generator/). Run from the repository root:
+#   ruff check .            # lint (ruff check --fix . fixes what it safely can)
+#   ruff format --check .   # formatting (ruff format . applies it)
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes: unused imports and variables, undefined names
+    "I",        # import order
+    "B",        # bugbear: likely bugs
+    "UP",       # modern syntax for the target version
+    "SIM",      # simplifications
+    "C4",       # comprehensions
+    "PL",       # pylint
+    "RUF",      # ruff's own
+]
+ignore = [
+    "PLR0913",  # too many arguments: generator helpers mirror the record's fields
+    "PLR2004",  # magic values: the generator is full of meaningful literal rates and amounts
+    "PLR0912",  # too many branches
+    "PLR0915",  # too many statements
+]
+
+[format]
+quote-style = "double"

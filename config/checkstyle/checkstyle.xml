@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+	Style rules for the Java services: Spring's own rule set (as used by Spring Framework and Spring Boot), which goes
+	with the Spring Java Format formatter, minus:
+	- rules that only make sense for Spring's codebase: licence headers, @author tags, a package-info.java in every
+	  package;
+	- two Javadoc rules that push towards boilerplate rather than useful docs: a comment on every enum constant and
+	  public field (JavadocVariable), and an @param for every parameter and an @return wherever a method has Javadoc
+	  (JavadocMethod).
+-->
+<module name="com.puppycrawl.tools.checkstyle.Checker">
+	<module name="SuppressionFilter">
+		<property name="file" value="${config_loc}/suppressions.xml"/>
+	</module>
+	<module name="io.spring.javaformat.checkstyle.SpringChecks">
+		<property name="excludes" value="io.spring.javaformat.checkstyle.check.SpringHeaderCheck,
+				com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocPackageCheck,
+				com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocTypeCheck,
+				com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocVariableCheck,
+				com.puppycrawl.tools.checkstyle.checks.javadoc.JavadocMethodCheck"/>
+	</module>
+	<!-- Added to Spring's rules: method and constructor parameters are final, so they're never reassigned. -->
+	<module name="TreeWalker">
+		<module name="FinalParameters"/>
+	</module>
+</module>

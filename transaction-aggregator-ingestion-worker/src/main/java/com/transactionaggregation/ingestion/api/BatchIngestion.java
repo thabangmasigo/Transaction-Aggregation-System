@@ -17,8 +17,11 @@ public final class BatchIngestion {
 	}
 
 	/**
+	 * The outcome for one transaction of a batch.
+	 *
 	 * @param index position of the transaction in the request
-	 * @param outcome {@code CREATED}, {@code DUPLICATE}, {@code INVALID} or {@code CONFLICT}
+	 * @param outcome {@code CREATED}, {@code DUPLICATE}, {@code INVALID} or
+	 * {@code CONFLICT}
 	 */
 	public record Result(int index, String transactionId, Status status, String outcome, List<String> errors) {
 
@@ -28,6 +31,10 @@ public final class BatchIngestion {
 
 	}
 
-	public enum Status { SUCCESS, FAILURE }
+	public enum Status {
+
+		SUCCESS, FAILURE
+
+	}
 
 }

@@ -9,9 +9,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * SHA-256 of a transaction's normalized content. Two transactions with the same fingerprint carry the same
- * information even if they were written differently (e.g. {@code 10.5} vs {@code 10.50}, or the same instant in
- * another time zone).
+ * SHA-256 of a transaction's normalized content. Two transactions with the same
+ * fingerprint carry the same information even if they were written differently (e.g.
+ * {@code 10.5} vs {@code 10.50}, or the same instant in another time zone).
  */
 final class TransactionFingerprint {
 
@@ -20,13 +20,14 @@ final class TransactionFingerprint {
 	private TransactionFingerprint() {
 	}
 
-	static String of(Transaction t) {
+	static String of(final Transaction t) {
 		String content = Stream
 			.of(t.transactionId(), t.sourceSystem(), t.sourceReference(), t.customerId(), t.accountNumber(),
-					t.accountType(), t.transactionType(), t.direction(), t.amount().stripTrailingZeros().toPlainString(),
-					t.currency(), t.transactionTimestamp().toInstant(), t.channel(), t.merchantName(),
-					t.merchantCategoryCode(), t.merchantCity(), t.description(), t.relatedTransactionId())
-			.map(value -> Objects.toString(value, ""))
+					t.accountType(), t.transactionType(), t.direction(),
+					t.amount().stripTrailingZeros().toPlainString(), t.currency(), t.transactionTimestamp().toInstant(),
+					t.channel(), t.merchantName(), t.merchantCategoryCode(), t.merchantCity(), t.description(),
+					t.relatedTransactionId())
+			.map((value) -> Objects.toString(value, ""))
 			.collect(Collectors.joining(SEPARATOR));
 		try {
 			byte[] hash = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));

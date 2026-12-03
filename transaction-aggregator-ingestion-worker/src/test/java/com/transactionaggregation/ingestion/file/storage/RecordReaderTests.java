@@ -23,9 +23,8 @@ class RecordReaderTests {
 				""");
 
 		assertThat(columns).containsExactly("transaction_id", "customer_id", "amount", "merchant_name", "description");
-		assertThat(this.records).containsExactly(
-				new RecordReader.Parsed(1, "CUST1",
-						"{\"transaction_id\":\"t1\",\"customer_id\":\"CUST1\",\"amount\":\"10.00\",\"merchant_name\":\"\",\"description\":\"KWELA, DURBAN\"}"),
+		assertThat(this.records).containsExactly(new RecordReader.Parsed(1, "CUST1",
+				"{\"transaction_id\":\"t1\",\"customer_id\":\"CUST1\",\"amount\":\"10.00\",\"merchant_name\":\"\",\"description\":\"KWELA, DURBAN\"}"),
 				new RecordReader.Parsed(2, "CUST2",
 						"{\"transaction_id\":\"t2\",\"customer_id\":\"CUST2\",\"amount\":\"5.50\",\"merchant_name\":\"Shop\",\"description\":\"says \\\"hi\\\" twice\"}"));
 	}
@@ -40,15 +39,16 @@ class RecordReaderTests {
 
 		assertThat(this.records).containsExactly(
 				new RecordReader.Unparsed(1, List.of("record has 2 fields, the header has 3"), "[\"t1\",\"CUST1\"]"),
-				new RecordReader.Parsed(2, "CUST2", "{\"transaction_id\":\"t2\",\"customer_id\":\"CUST2\",\"amount\":\"1.00\"}"));
+				new RecordReader.Parsed(2, "CUST2",
+						"{\"transaction_id\":\"t2\",\"customer_id\":\"CUST2\",\"amount\":\"1.00\"}"));
 	}
 
 	@Test
 	void ignoresAByteOrderMarkAndHasNoKeyWithoutACustomer() {
 		read(FileFormat.CSV, "﻿transaction_id,customer_id\nt1,  \n");
 
-		assertThat(this.records).containsExactly(
-				new RecordReader.Parsed(1, null, "{\"transaction_id\":\"t1\",\"customer_id\":\"  \"}"));
+		assertThat(this.records)
+			.containsExactly(new RecordReader.Parsed(1, null, "{\"transaction_id\":\"t1\",\"customer_id\":\"  \"}"));
 	}
 
 	@Test
@@ -70,7 +70,8 @@ class RecordReaderTests {
 
 		assertThat(columns).isEmpty();
 		assertThat(this.records).containsExactly(
-				new RecordReader.Parsed(1, "CUST1", "{\"transaction_id\": \"t1\", \"customer_id\": \"CUST1\", \"amount\": \"10.00\"}"),
+				new RecordReader.Parsed(1, "CUST1",
+						"{\"transaction_id\": \"t1\", \"customer_id\": \"CUST1\", \"amount\": \"10.00\"}"),
 				new RecordReader.Unparsed(3, List.of("record is not valid JSON"), "not json"),
 				new RecordReader.Unparsed(4, List.of("record is not a JSON object"), "[1, 2]"),
 				new RecordReader.Parsed(5, null, "{\"transaction_id\": \"t5\"}"));
@@ -83,7 +84,7 @@ class RecordReaderTests {
 		assertThat(this.records).isEmpty();
 	}
 
-	private List<String> read(FileFormat format, String content) {
+	private List<String> read(final FileFormat format, final String content) {
 		return RecordReader.read(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), format,
 				this.records::add);
 	}

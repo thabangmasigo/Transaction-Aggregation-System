@@ -12,9 +12,11 @@ import com.transactionaggregationapi.ingestion.Transaction.Direction;
 import com.transactionaggregationapi.ingestion.Transaction.TransactionType;
 
 /**
- * A validated aggregation request for one customer over the half-open range {@code [from, to)}.
- * @param groupBy the dimensions to group by, in order, without duplicates and always ending with or containing
- * {@link Dimension#CURRENCY}
+ * A validated aggregation request for one customer over the half-open range
+ * {@code [from, to)}.
+ *
+ * @param groupBy the dimensions to group by, in order, without duplicates and always
+ * ending with or containing {@link Dimension#CURRENCY}
  */
 public record AggregationQuery(String customerId, OffsetDateTime from, OffsetDateTime to, List<Dimension> groupBy,
 		Filters filters, ZoneId timeZone, int page, int size) {
@@ -27,10 +29,10 @@ public record AggregationQuery(String customerId, OffsetDateTime from, OffsetDat
 	}
 
 	/**
-	 * The dimensions to group by as requested, without repeats or {@code null}s, with {@link Dimension#CURRENCY}
-	 * added last unless the caller already placed it.
+	 * The dimensions to group by as requested, without repeats or {@code null}s, with
+	 * {@link Dimension#CURRENCY} added last unless the caller already placed it.
 	 */
-	public static List<Dimension> withCurrency(List<Dimension> requested) {
+	public static List<Dimension> withCurrency(final List<Dimension> requested) {
 		LinkedHashSet<Dimension> dimensions = new LinkedHashSet<>();
 		if (requested != null) {
 			requested.stream().filter(Objects::nonNull).forEach(dimensions::add);
@@ -39,7 +41,10 @@ public record AggregationQuery(String customerId, OffsetDateTime from, OffsetDat
 		return List.copyOf(dimensions);
 	}
 
-	/** Restrictions on which transactions are aggregated. An empty list means no restriction. */
+	/**
+	 * Restrictions on which transactions are aggregated. An empty list means no
+	 * restriction.
+	 */
 	public record Filters(List<String> accountNumbers, List<AccountType> accountTypes,
 			List<TransactionType> transactionTypes, List<Direction> directions, List<Channel> channels,
 			List<String> currencies) {
@@ -57,7 +62,7 @@ public record AggregationQuery(String customerId, OffsetDateTime from, OffsetDat
 			return new Filters(null, null, null, null, null, null);
 		}
 
-		private static <T> List<T> copy(List<T> values) {
+		private static <T> List<T> copy(final List<T> values) {
 			return (values != null) ? List.copyOf(values) : List.of();
 		}
 

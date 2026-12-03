@@ -13,7 +13,7 @@ public enum FileFormat {
 
 	private final String contentType;
 
-	FileFormat(String extension, String contentType) {
+	FileFormat(final String extension, final String contentType) {
 		this.extension = extension;
 		this.contentType = contentType;
 	}
@@ -30,7 +30,7 @@ public enum FileFormat {
 	 * The format named, or else the one the file name's extension implies.
 	 * @throws IllegalArgumentException when neither gives a supported format
 	 */
-	public static FileFormat of(String name, String fileName) {
+	public static FileFormat of(final String name, final String fileName) {
 		if (name != null && !name.isBlank()) {
 			try {
 				return valueOf(name.strip().toUpperCase(Locale.ROOT));

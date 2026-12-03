@@ -13,6 +13,7 @@ of the clean records so later pipeline output can be reconciled against them.
 
 Standard library only. Run with --help for options.
 """
+
 import argparse
 import csv
 import datetime as dt
@@ -52,8 +53,16 @@ FIELDS = [
 ACCOUNT_TYPES = ["CHEQUE", "SAVINGS", "CREDIT_CARD"]
 
 CITIES = [
-    "Johannesburg", "Cape Town", "Durban", "Pretoria", "Gqeberha",
-    "Bloemfontein", "East London", "Polokwane", "Mbombela", "Kimberley",
+    "Johannesburg",
+    "Cape Town",
+    "Durban",
+    "Pretoria",
+    "Gqeberha",
+    "Bloemfontein",
+    "East London",
+    "Polokwane",
+    "Mbombela",
+    "Kimberley",
 ]
 
 # Fictional merchants grouped by ISO 18245 merchant category code.
@@ -120,24 +129,77 @@ def parse_args(argv):
     today = dt.date.today()
     default_start = (today.replace(day=1) - dt.timedelta(days=1)).replace(day=1)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--customers", type=int, default=1_000, help="client base size (default: 1000; MVP assumption is 1000000)")
-    p.add_argument("--start", type=dt.date.fromisoformat, default=default_start, help="first day, YYYY-MM-DD (default: first day of last month)")
+    p.add_argument(
+        "--customers", type=int, default=1_000, help="client base size (default: 1000; MVP assumption is 1000000)"
+    )
+    p.add_argument(
+        "--start",
+        type=dt.date.fromisoformat,
+        default=default_start,
+        help="first day, YYYY-MM-DD (default: first day of last month)",
+    )
     p.add_argument("--days", type=int, default=31, help="number of days to generate (default: 31)")
-    p.add_argument("--active-ratio", type=float, default=0.30, help="fraction of clients active per normal day (default: 0.30)")
-    p.add_argument("--daily-txns", type=parse_range, default=(1, 5), help="transactions per active client on a normal day (default: 1-5)")
-    p.add_argument("--payday-active-ratio", type=float, default=0.30, help="fraction of clients active on payday (default: 0.30)")
-    p.add_argument("--payday-txns", type=parse_range, default=(10, 20), help="transactions per active client on payday (default: 10-20)")
-    p.add_argument("--payday", type=int, default=25, help="payday day of month, moved to the Friday before when on a weekend (default: 25)")
-    p.add_argument("--duplicate-rate", type=float, default=0.01, help="fraction of records re-sent as exact duplicates (default: 0.01)")
-    p.add_argument("--late-rate", type=float, default=0.02, help="fraction of records delivered 1..--max-late-days later (default: 0.02)")
+    p.add_argument(
+        "--active-ratio", type=float, default=0.30, help="fraction of clients active per normal day (default: 0.30)"
+    )
+    p.add_argument(
+        "--daily-txns",
+        type=parse_range,
+        default=(1, 5),
+        help="transactions per active client on a normal day (default: 1-5)",
+    )
+    p.add_argument(
+        "--payday-active-ratio", type=float, default=0.30, help="fraction of clients active on payday (default: 0.30)"
+    )
+    p.add_argument(
+        "--payday-txns",
+        type=parse_range,
+        default=(10, 20),
+        help="transactions per active client on payday (default: 10-20)",
+    )
+    p.add_argument(
+        "--payday",
+        type=int,
+        default=25,
+        help="payday day of month, moved to the Friday before when on a weekend (default: 25)",
+    )
+    p.add_argument(
+        "--duplicate-rate",
+        type=float,
+        default=0.01,
+        help="fraction of records re-sent as exact duplicates (default: 0.01)",
+    )
+    p.add_argument(
+        "--late-rate",
+        type=float,
+        default=0.02,
+        help="fraction of records delivered 1..--max-late-days later (default: 0.02)",
+    )
     p.add_argument("--max-late-days", type=int, default=3, help="maximum delivery delay for late records (default: 3)")
     p.add_argument("--malformed-rate", type=float, default=0.005, help="fraction of records corrupted (default: 0.005)")
-    p.add_argument("--reversal-rate", type=float, default=0.01, help="fraction of slots used to reverse an earlier card purchase (default: 0.01)")
-    p.add_argument("--foreign-rate", type=float, default=0.03, help="fraction of online card purchases in a foreign currency (default: 0.03)")
+    p.add_argument(
+        "--reversal-rate",
+        type=float,
+        default=0.01,
+        help="fraction of slots used to reverse an earlier card purchase (default: 0.01)",
+    )
+    p.add_argument(
+        "--foreign-rate",
+        type=float,
+        default=0.03,
+        help="fraction of online card purchases in a foreign currency (default: 0.03)",
+    )
     p.add_argument("--format", choices=["csv", "jsonl"], default="csv", help="output format (default: csv)")
-    p.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "output", help="output directory (default: ./output next to this script)")
+    p.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path(__file__).resolve().parent / "output",
+        help="output directory (default: ./output next to this script)",
+    )
     p.add_argument("--name", help="output file base name (default: transactions_<start>_<end>)")
-    p.add_argument("--seed", type=int, default=42, help="random seed, same seed and options give the same output (default: 42)")
+    p.add_argument(
+        "--seed", type=int, default=42, help="random seed, same seed and options give the same output (default: 42)"
+    )
     args = p.parse_args(argv)
     if args.customers < 1 or args.days < 1:
         p.error("--customers and --days must be positive")
@@ -177,8 +239,16 @@ class Generator:
 
     def timestamp(self, day, hours=None):
         hour = self.rng.choices(range(24), weights=HOUR_WEIGHTS)[0] if hours is None else self.rng.choice(hours)
-        return dt.datetime(day.year, day.month, day.day, hour, self.rng.randrange(60), self.rng.randrange(60),
-                           self.rng.randrange(1000) * 1000, tzinfo=SAST)
+        return dt.datetime(
+            day.year,
+            day.month,
+            day.day,
+            hour,
+            self.rng.randrange(60),
+            self.rng.randrange(60),
+            self.rng.randrange(1000) * 1000,
+            tzinfo=SAST,
+        )
 
     def base(self, customer, account_index, ttype, direction, source, channel, amount, currency, ts, description):
         return {
@@ -203,22 +273,36 @@ class Generator:
 
     def salary(self, customer, day):
         amount = money(self.rng.lognormvariate(math.log(18_000), 0.6))
-        return [self.base(customer, 0, "SALARY", "CREDIT", "PAYMENTS_HUB", "EFT", amount, "ZAR",
-                          self.timestamp(day, hours=[0, 1, 2, 3, 4, 5]), "SALARY PAYMENT")]
+        return [
+            self.base(
+                customer,
+                0,
+                "SALARY",
+                "CREDIT",
+                "PAYMENTS_HUB",
+                "EFT",
+                amount,
+                "ZAR",
+                self.timestamp(day, hours=[0, 1, 2, 3, 4, 5]),
+                "SALARY PAYMENT",
+            )
+        ]
 
     def reversal(self, day):
         original = self.rng.choice(self.recent_purchases)
         ts = self.timestamp(day)
         rec = dict(original)
-        rec.update({
-            "transaction_id": self.new_id(),
-            "source_reference": self.source_reference(original["source_system"]),
-            "transaction_type": "REVERSAL",
-            "direction": "CREDIT",
-            "transaction_timestamp": ts,
-            "description": f"REVERSAL {original['description']}",
-            "related_transaction_id": original["transaction_id"],
-        })
+        rec.update(
+            {
+                "transaction_id": self.new_id(),
+                "source_reference": self.source_reference(original["source_system"]),
+                "transaction_type": "REVERSAL",
+                "direction": "CREDIT",
+                "transaction_timestamp": ts,
+                "description": f"REVERSAL {original['description']}",
+                "related_transaction_id": original["transaction_id"],
+            }
+        )
         return [rec]
 
     def transaction(self, customer, day):
@@ -249,25 +333,57 @@ class Generator:
                 currency = rng.choice(FOREIGN_CURRENCIES)
                 amount = money(float(amount) / 18)
                 city = ""
-            rec = self.base(customer, account, ttype, direction, source, channel, amount, currency, ts,
-                            f"{merchant} {city}".strip().upper())
+            rec = self.base(
+                customer,
+                account,
+                ttype,
+                direction,
+                source,
+                channel,
+                amount,
+                currency,
+                ts,
+                f"{merchant} {city}".strip().upper(),
+            )
             rec.update({"merchant_name": merchant, "merchant_category_code": mcc, "merchant_city": city})
             self.today_purchases.append(rec)
             return [rec]
 
         if ttype == "INTERNAL_TRANSFER":
             src, dst = rng.sample(range(accounts), 2)
-            debit = self.base(customer, src, ttype, "DEBIT", source, channel, amount, currency, ts,
-                              f"TRANSFER TO {ACCOUNT_TYPES[dst]}")
-            credit = self.base(customer, dst, ttype, "CREDIT", source, channel, amount, currency, ts,
-                               f"TRANSFER FROM {ACCOUNT_TYPES[src]}")
+            debit = self.base(
+                customer,
+                src,
+                ttype,
+                "DEBIT",
+                source,
+                channel,
+                amount,
+                currency,
+                ts,
+                f"TRANSFER TO {ACCOUNT_TYPES[dst]}",
+            )
+            credit = self.base(
+                customer,
+                dst,
+                ttype,
+                "CREDIT",
+                source,
+                channel,
+                amount,
+                currency,
+                ts,
+                f"TRANSFER FROM {ACCOUNT_TYPES[src]}",
+            )
             credit["related_transaction_id"] = debit["transaction_id"]
             return [debit, credit]
 
         descriptions = {
             "ATM_WITHDRAWAL": f"ATM WITHDRAWAL {rng.choice(CITIES).upper()}",
             "EFT_PAYMENT": f"PAYMENT REF {rng.randrange(10**6):06d}",
-            "DEBIT_ORDER": rng.choice(["INSURANCE PREMIUM", "GYM MEMBERSHIP", "VEHICLE FINANCE", "CELL CONTRACT", "STREAMING SUB"]),
+            "DEBIT_ORDER": rng.choice(
+                ["INSURANCE PREMIUM", "GYM MEMBERSHIP", "VEHICLE FINANCE", "CELL CONTRACT", "STREAMING SUB"]
+            ),
             "PREPAID_PURCHASE": rng.choice(["PREPAID AIRTIME", "PREPAID DATA", "PREPAID ELECTRICITY"]),
             "EFT_RECEIVED": f"EFT FROM {rng.randrange(10**6):06d}",
             "CASH_DEPOSIT": "CASH DEPOSIT",
@@ -277,7 +393,9 @@ class Generator:
 
     def day(self, day, payday):
         args, rng = self.args, self.rng
-        ratio, (lo, hi) = (args.payday_active_ratio, args.payday_txns) if payday else (args.active_ratio, args.daily_txns)
+        ratio, (lo, hi) = (
+            (args.payday_active_ratio, args.payday_txns) if payday else (args.active_ratio, args.daily_txns)
+        )
         active_count = min(args.customers, max(0, round(args.customers * ratio * rng.uniform(0.95, 1.05))))
         self.today_purchases = []
         records = []
@@ -303,8 +421,16 @@ class Output:
         self.records_written = 0
 
     def write(self, rec):
-        row = {k: (v.isoformat(timespec="milliseconds") if isinstance(v, dt.datetime) else
-                   str(v) if isinstance(v, Decimal) else v) for k, v in rec.items()}
+        row = {
+            k: (
+                v.isoformat(timespec="milliseconds")
+                if isinstance(v, dt.datetime)
+                else str(v)
+                if isinstance(v, Decimal)
+                else v
+            )
+            for k, v in rec.items()
+        }
         if self.format == "csv":
             self.writer.writerow(row)
         else:
@@ -363,7 +489,7 @@ def main(argv=None):
         """Writes one delivery window. plan items are (position, kind, record, late_by_days)."""
         # Duplicates are re-sent a little after the record they copy; malformed records are never re-sent.
         resends = []
-        for position, kind, rec, late_by in plan:
+        for position, _kind, rec, _late_by in plan:
             if rng.random() < args.duplicate_rate:
                 resends.append((position + rng.uniform(1, 500), "duplicate", rec, 0))
         plan.extend(resends)
@@ -433,7 +559,7 @@ def main(argv=None):
         "records_written": out.records_written,
         "clean_unique_records": sum(t["count"] for t in totals.values()),
         "period": {"start": args.start.isoformat(), "end": end.isoformat(), "paydays": paydays},
-        "parameters": {k: (str(v) if isinstance(v, (dt.date, Path)) else v) for k, v in vars(args).items()},
+        "parameters": {k: (str(v) if isinstance(v, dt.date | Path) else v) for k, v in vars(args).items()},
         "anomalies": dict(sorted(anomaly_counts.items())),
         "clean_totals_by_currency_and_direction": {
             k: {"count": v["count"], "amount": str(v["amount"])} for k, v in sorted(totals.items())

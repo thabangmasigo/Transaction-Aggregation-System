@@ -12,9 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * Sends transactions to the aggregation API, which owns storage. A 5xx or a connection failure surfaces as Spring's
- * usual {@code RestClientException} and is safe to retry, because ingestion is idempotent. A 4xx surfaces as a
- * {@link BatchRejectedException}.
+ * Sends transactions to the aggregation API, which owns storage. A 5xx or a connection
+ * failure surfaces as Spring's usual {@code RestClientException} and is safe to retry,
+ * because ingestion is idempotent. A 4xx surfaces as a {@link BatchRejectedException}.
  */
 @Component
 public class AggregationApiClient {
@@ -23,13 +23,17 @@ public class AggregationApiClient {
 
 	private final JsonMapper jsonMapper;
 
-	public AggregationApiClient(RestClient.Builder builder, JsonMapper jsonMapper, WorkerProperties properties) {
+	public AggregationApiClient(final RestClient.Builder builder, final JsonMapper jsonMapper,
+			final WorkerProperties properties) {
 		this.restClient = builder.baseUrl(properties.aggregationApi().baseUrl().toString()).build();
 		this.jsonMapper = jsonMapper;
 	}
 
-	/** @return a result per transaction, in request order */
-	public List<BatchIngestion.Result> ingest(List<CanonicalTransaction> transactions) {
+	/**
+	 * Sends a batch of transactions to be stored.
+	 * @return a result per transaction, in request order
+	 */
+	public List<BatchIngestion.Result> ingest(final List<CanonicalTransaction> transactions) {
 		BatchIngestion.Response response = this.restClient.post()
 			.uri("/api/v1/transactions/batch")
 			.contentType(MediaType.APPLICATION_JSON)
@@ -41,13 +45,14 @@ public class AggregationApiClient {
 			})
 			.body(BatchIngestion.Response.class);
 		if (response == null || response.results() == null || response.results().size() != transactions.size()) {
-			throw new IllegalStateException("API returned " + ((response != null && response.results() != null)
-					? response.results().size() : "no") + " results for " + transactions.size() + " transactions");
+			throw new IllegalStateException("API returned "
+					+ ((response != null && response.results() != null) ? response.results().size() : "no")
+					+ " results for " + transactions.size() + " transactions");
 		}
 		return response.results();
 	}
 
-	private String detail(byte[] body) {
+	private String detail(final byte[] body) {
 		try {
 			JsonNode problem = this.jsonMapper.readTree(body);
 			JsonNode detail = problem.get("detail");

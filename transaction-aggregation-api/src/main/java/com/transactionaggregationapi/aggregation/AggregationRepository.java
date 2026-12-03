@@ -20,8 +20,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Computes aggregates at query time from the {@code transactions} table. The SQL is assembled only from
- * {@link Dimension} fragments and fixed text; every caller-supplied value is a bind parameter.
+ * Computes aggregates at query time from the {@code transactions} table. The SQL is
+ * assembled only from {@link Dimension} fragments and fixed text; every caller-supplied
+ * value is a bind parameter.
  */
 @Repository
 @AllArgsConstructor
@@ -31,7 +32,7 @@ class AggregationRepository {
 
 	private final NamedParameterJdbcTemplate jdbc;
 
-	Page aggregate(AggregationQuery query) {
+	Page aggregate(final AggregationQuery query) {
 		Statement statement = statement(query);
 		long[] totalGroups = { -1 };
 		List<Group> groups = this.jdbc.query(statement.sql(), statement.params(), (rs, rowNum) -> {
@@ -45,13 +46,15 @@ class AggregationRepository {
 		return new Page(groups, totalGroups[0]);
 	}
 
-	private long countGroups(Statement statement) {
+	private long countGroups(final Statement statement) {
 		Long count = this.jdbc.queryForObject("SELECT COUNT(*) FROM (" + statement.groupedSql() + ") g",
 				statement.params(), Long.class);
 		return (count != null) ? count : 0;
 	}
-	// TODO need to better understand this implementation especially group count vs pagination, may be inneficient
-	static Statement statement(AggregationQuery query) {
+
+	// TODO need to better understand this implementation especially group count vs
+	// pagination, may be inneficient
+	static Statement statement(final AggregationQuery query) {
 		MapSqlParameterSource params = new MapSqlParameterSource().addValue("customerId", query.customerId())
 			.addValue("from", query.from())
 			.addValue("to", query.to())
@@ -72,10 +75,12 @@ class AggregationRepository {
 
 		List<Dimension> groupBy = query.groupBy();
 		String dimensions = IntStream.range(0, groupBy.size())
-			.mapToObj(i -> groupBy.get(i).sql() + " AS d" + i)
+			.mapToObj((i) -> groupBy.get(i).sql() + " AS d" + i)
 			.collect(Collectors.joining(", "));
-		// Positional references: a dimension that uses :timeZone binds a new placeholder each time it appears, so
-		// repeating the expression in GROUP BY would not be recognised by PostgreSQL as the same expression.
+		// Positional references: a dimension that uses :timeZone binds a new placeholder
+		// each time it appears, so
+		// repeating the expression in GROUP BY would not be recognised by PostgreSQL as
+		// the same expression.
 		String ordinals = IntStream.rangeClosed(1, groupBy.size())
 			.mapToObj(Integer::toString)
 			.collect(Collectors.joining(", "));
@@ -97,23 +102,25 @@ class AggregationRepository {
 				FROM (%s) g
 				ORDER BY %s NULLS LAST
 				LIMIT :size OFFSET :offset""".formatted(grouped,
-				IntStream.range(0, groupBy.size()).mapToObj(i -> "d" + i).collect(Collectors.joining(" NULLS LAST, ")));
+				IntStream.range(0, groupBy.size())
+					.mapToObj((i) -> "d" + i)
+					.collect(Collectors.joining(" NULLS LAST, ")));
 		return new Statement(paged, grouped, params);
 	}
 
-	private static void in(StringBuilder where, MapSqlParameterSource params, String column, String param,
-			Collection<String> values) {
+	private static void in(final StringBuilder where, final MapSqlParameterSource params, final String column,
+			final String param, final Collection<String> values) {
 		if (!values.isEmpty()) {
 			where.append(" AND ").append(column).append(" IN (:").append(param).append(')');
 			params.addValue(param, values);
 		}
 	}
 
-	private static List<String> names(List<? extends Enum<?>> values) {
+	private static List<String> names(final List<? extends Enum<?>> values) {
 		return values.stream().map(Enum::name).toList();
 	}
 
-	private static Group group(ResultSet rs, List<Dimension> groupBy) throws SQLException {
+	private static Group group(final ResultSet rs, final List<Dimension> groupBy) throws SQLException {
 		Map<String, Object> dimensions = new LinkedHashMap<>();
 		for (int i = 0; i < groupBy.size(); i++) {
 			Dimension dimension = groupBy.get(i);
@@ -127,7 +134,7 @@ class AggregationRepository {
 				amount(rs, "max_amount"), amount(rs, "average_amount"));
 	}
 
-	private static BigDecimal amount(ResultSet rs, String column) throws SQLException {
+	private static BigDecimal amount(final ResultSet rs, final String column) throws SQLException {
 		return rs.getBigDecimal(column).setScale(AMOUNT_SCALE, RoundingMode.HALF_EVEN);
 	}
 
@@ -135,7 +142,11 @@ class AggregationRepository {
 
 	}
 
-	/** @param groupedSql the query without ordering and paging, for counting groups */
+	/**
+	 * The aggregation query and its parameters.
+	 *
+	 * @param groupedSql the query without ordering and paging, for counting groups
+	 */
 	record Statement(String sql, String groupedSql, MapSqlParameterSource params) {
 
 	}

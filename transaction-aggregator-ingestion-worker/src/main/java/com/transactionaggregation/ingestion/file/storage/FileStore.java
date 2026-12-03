@@ -8,7 +8,8 @@ public interface FileStore {
 
 	/**
 	 * Opens a file for streaming; the caller closes it.
-	 * @throws FileUnavailableException when the file doesn't exist or can't be accessed, which retrying won't fix
+	 * @throws FileUnavailableException when the file doesn't exist or can't be accessed,
+	 * which retrying won't fix
 	 */
 	InputStream open(S3Location location);
 

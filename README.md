@@ -39,6 +39,30 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
   eclipse-temurin:25-jdk ./mvnw -B test
 ```
 
+## Code style
+
+Style is checked on every build: `./mvnw verify` (or `test`, `package`) fails on a violation.
+
+- **Java**: [Spring Java Format](https://github.com/spring-io/spring-javaformat) for formatting, and Spring's
+  Checkstyle rules (`config/checkstyle`, shared by the services), minus licence headers, `@author` tags,
+  `package-info.java` files and boilerplate Javadoc tags, plus one addition: method and constructor parameters must
+  be `final`. To fix formatting, run `./mvnw spring-javaformat:apply` in
+  the service's folder; IDE plugins for IntelliJ and Eclipse apply the same formatting on save.
+- **Python** (`transaction-generator/`): [Ruff](https://docs.astral.sh/ruff/) for linting and formatting
+  (`ruff.toml`). From the repository root:
+
+  ```sh
+  ruff check . && ruff format --check .     # check
+  ruff check --fix . && ruff format .       # fix what can be fixed automatically
+  ```
+
+  Ruff isn't needed to run the scripts (standard library only); install it with `pipx install ruff` or run it with
+  `uvx ruff`.
+- **Everything else**: `.editorconfig` sets indentation, line endings and final newlines for editors.
+
+Docker image builds skip the checks (the shared config isn't in their build context); they belong in development
+and CI.
+
 ## Observability
 
 | | URL | |

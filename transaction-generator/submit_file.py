@@ -10,6 +10,7 @@ Standard library only; the docker compose stack must be running (`docker compose
   python3 submit_file.py output/transactions_2026-10-01_2026-10-31.csv --wait
   python3 submit_file.py output/transactions.jsonl --source-system CORE_BANKING --business-date 2026-10-31
 """
+
 import argparse
 import json
 import re
@@ -45,25 +46,41 @@ def parse_args(argv):
 def upload(endpoint, bucket, key, path):
     # Without a content type, urllib labels the body a form, which S3-compatible servers may try to parse.
     content_type = "text/csv" if path.suffix == ".csv" else "application/jsonl"
-    request = urllib.request.Request(f"{endpoint}/{bucket}/{key}", data=path.read_bytes(), method="PUT",
-                                     headers={"Content-Type": content_type})
+    request = urllib.request.Request(
+        f"{endpoint}/{bucket}/{key}", data=path.read_bytes(), method="PUT", headers={"Content-Type": content_type}
+    )
     with urllib.request.urlopen(request) as response:
         response.read()
 
 
 def publish_file_event(file_id, event):
     line = f"{file_id}\t{json.dumps(event)}\n"
-    subprocess.run([*COMPOSE, f"{KAFKA_BIN}/kafka-console-producer.sh", "--bootstrap-server", BOOTSTRAP,
-                    "--topic", "transaction-files", "--property", "parse.key=true",
-                    "--property", "key.separator=\t"], input=line, text=True, check=True)
+    subprocess.run(
+        [
+            *COMPOSE,
+            f"{KAFKA_BIN}/kafka-console-producer.sh",
+            "--bootstrap-server",
+            BOOTSTRAP,
+            "--topic",
+            "transaction-files",
+            "--property",
+            "parse.key=true",
+            "--property",
+            "key.separator=\t",
+        ],
+        input=line,
+        text=True,
+        check=True,
+    )
 
 
 def latest_status(file_id):
     """The file's row in the ingestion worker's database, if it's there yet."""
     query = f"SELECT row_to_json(f) FROM file_ingestion.files f WHERE file_id = '{file_id}'"
-    result = subprocess.run(["docker", "compose", "-f", str(REPO_ROOT / "docker-compose.yml"), "exec", "-T", "postgres",
-                             "psql", "-U", "transactions", "-d", "transactions", "-tAc", query],
-                            capture_output=True, text=True)
+    psql = ["psql", "-U", "transactions", "-d", "transactions", "-tAc", query]
+    compose_exec = ["docker", "compose", "-f", str(REPO_ROOT / "docker-compose.yml"), "exec", "-T", "postgres"]
+    # Not checked: a failed query (e.g. the schema isn't created yet) just means there's no status yet.
+    result = subprocess.run([*compose_exec, *psql], capture_output=True, text=True, check=False)
     line = result.stdout.strip()
     return json.loads(line) if line else None
 

@@ -11,10 +11,11 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
 /**
- * Transforms a source transaction event into the canonical format. Source events are JSON objects with snake_case
- * fields, as the source systems (and the transaction generator) produce them. The transform only renames fields and
- * tidies values: text is trimmed and blank text becomes {@code null}, since CSV sources can't tell empty from
- * missing. Numbers are kept exactly as written. Whether a value is valid is left to the API.
+ * Transforms a source transaction event into the canonical format. Source events are JSON
+ * objects with snake_case fields, as the source systems (and the transaction generator)
+ * produce them. The transform only renames fields and tidies values: text is trimmed and
+ * blank text becomes {@code null}, since CSV sources can't tell empty from missing.
+ * Numbers are kept exactly as written. Whether a value is valid is left to the API.
  */
 @Component
 public class SourceTransactionMapper {
@@ -24,7 +25,7 @@ public class SourceTransactionMapper {
 		.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
 		.build();
 
-	public Result map(String event) {
+	public Result map(final String event) {
 		if (event == null) {
 			return new Unreadable(List.of("event has no value"));
 		}
@@ -57,7 +58,9 @@ public class SourceTransactionMapper {
 
 	}
 
-	/** The event can't be turned into a transaction at all, so it's never sent to the API. */
+	/**
+	 * The event can't be turned into a transaction at all, so it's never sent to the API.
+	 */
 	public record Unreadable(List<String> errors) implements Result {
 
 	}
@@ -68,11 +71,11 @@ public class SourceTransactionMapper {
 
 		private final List<String> errors = new java.util.ArrayList<>();
 
-		Fields(JsonNode source) {
+		Fields(final JsonNode source) {
 			this.source = source;
 		}
 
-		String text(String name) {
+		String text(final String name) {
 			JsonNode value = this.source.get(name);
 			if (value == null || value.isNull()) {
 				return null;

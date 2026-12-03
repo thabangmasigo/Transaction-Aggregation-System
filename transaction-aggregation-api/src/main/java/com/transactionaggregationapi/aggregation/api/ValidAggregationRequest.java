@@ -10,9 +10,10 @@ import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 
 /**
- * Checks the rules of an {@link AggregationRequest} that a field annotation can't express: those that compare fields
- * ({@code to} after {@code from}) and those whose limits come from configuration (range length, number of
- * dimensions, page size, time zone). Each violation is reported against the field it concerns.
+ * Checks the rules of an {@link AggregationRequest} that a field annotation can't
+ * express: those that compare fields ({@code to} after {@code from}) and those whose
+ * limits come from configuration (range length, number of dimensions, page size, time
+ * zone). Each violation is reported against the field it concerns.
  */
 @Documented
 @Constraint(validatedBy = AggregationRequestValidator.class)

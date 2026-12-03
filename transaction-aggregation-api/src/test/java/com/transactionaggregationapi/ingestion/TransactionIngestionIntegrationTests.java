@@ -61,13 +61,15 @@ class TransactionIngestionIntegrationTests {
 			.andExpect(jsonPath("$.total").value(2))
 			.andExpect(jsonPath("$.succeeded").value(2))
 			.andExpect(jsonPath("$.failed").value(0))
-			.andExpect(jsonPath("$.results[*].transactionId").value(contains(first.get("transactionId"), second.get("transactionId"))))
+			.andExpect(jsonPath("$.results[*].transactionId")
+				.value(contains(first.get("transactionId"), second.get("transactionId"))))
 			.andExpect(jsonPath("$.results[*].status").value(contains("SUCCESS", "SUCCESS")))
 			.andExpect(jsonPath("$.results[*].outcome").value(contains("CREATED", "CREATED")))
 			.andExpect(jsonPath("$.results[0].errors").doesNotExist());
 
 		assertThat(storedCount()).isEqualTo(2);
-		Map<String, Object> row = this.jdbc.sql("SELECT amount, currency, direction FROM transactions WHERE transaction_id = ?")
+		Map<String, Object> row = this.jdbc
+			.sql("SELECT amount, currency, direction FROM transactions WHERE transaction_id = ?")
 			.param(UUID.fromString((String) first.get("transactionId")))
 			.query()
 			.singleRow();
@@ -95,7 +97,8 @@ class TransactionIngestionIntegrationTests {
 	private Map<String, Double> outcomeCounts() {
 		Map<String, Double> counts = new HashMap<>();
 		for (String outcome : List.of("created", "duplicate", "invalid", "conflict")) {
-			counts.put(outcome, this.meterRegistry.get("ingestion.transactions").tag("outcome", outcome).counter().count());
+			counts.put(outcome,
+					this.meterRegistry.get("ingestion.transactions").tag("outcome", outcome).counter().count());
 		}
 		return counts;
 	}
@@ -105,7 +108,8 @@ class TransactionIngestionIntegrationTests {
 		Map<String, Object> transaction = transaction();
 		ingest(transaction).andExpect(jsonPath("$.results[0].outcome").value("CREATED"));
 
-		// Same content written differently: trailing zero on the amount, same instant in UTC.
+		// Same content written differently: trailing zero on the amount, same instant in
+		// UTC.
 		Map<String, Object> resend = new HashMap<>(transaction);
 		resend.put("amount", "622.450");
 		resend.put("transactionTimestamp", "2026-10-01T10:15:50.226Z");
@@ -127,7 +131,8 @@ class TransactionIngestionIntegrationTests {
 		ingest(changed).andExpect(status().isOk())
 			.andExpect(jsonPath("$.results[0].status").value("FAILURE"))
 			.andExpect(jsonPath("$.results[0].outcome").value("CONFLICT"))
-			.andExpect(jsonPath("$.results[0].errors[0]").value("transactionId: already stored with different content"));
+			.andExpect(
+					jsonPath("$.results[0].errors[0]").value("transactionId: already stored with different content"));
 		assertThat(this.jdbc.sql("SELECT amount FROM transactions").query(String.class).single()).isEqualTo("622.4500");
 	}
 
@@ -140,7 +145,8 @@ class TransactionIngestionIntegrationTests {
 		other.put("sourceReference", transaction.get("sourceReference"));
 
 		ingest(other).andExpect(jsonPath("$.results[0].outcome").value("CONFLICT"))
-			.andExpect(jsonPath("$.results[0].errors[0]").value("sourceReference: already stored for another transaction from CARD_SWITCH"));
+			.andExpect(jsonPath("$.results[0].errors[0]")
+				.value("sourceReference: already stored for another transaction from CARD_SWITCH"));
 		assertThat(storedCount()).isEqualTo(1);
 	}
 
@@ -166,10 +172,12 @@ class TransactionIngestionIntegrationTests {
 		ingest(valid, unparseableAmount, missingFields, unknownCurrency, tooManyDecimals).andExpect(status().isOk())
 			.andExpect(jsonPath("$.succeeded").value(1))
 			.andExpect(jsonPath("$.failed").value(4))
-			.andExpect(jsonPath("$.results[*].outcome").value(contains("CREATED", "INVALID", "INVALID", "INVALID", "INVALID")))
+			.andExpect(jsonPath("$.results[*].outcome")
+				.value(contains("CREATED", "INVALID", "INVALID", "INVALID", "INVALID")))
 			.andExpect(jsonPath("$.results[1].transactionId").value(unparseableAmount.get("transactionId")))
 			.andExpect(jsonPath("$.results[1].errors[0]").value("amount: has an invalid value"))
-			.andExpect(jsonPath("$.results[2].errors").value(contains("accountNumber: must not be blank", "customerId: must not be blank")))
+			.andExpect(jsonPath("$.results[2].errors")
+				.value(contains("accountNumber: must not be blank", "customerId: must not be blank")))
 			.andExpect(jsonPath("$.results[3].errors[0]").value("currency: must be an ISO 4217 currency code"))
 			.andExpect(jsonPath("$.results[4].errors[0]").value("amount: must have at most 2 decimal places for ZAR"));
 		assertThat(storedCount()).isEqualTo(1);
@@ -194,7 +202,8 @@ class TransactionIngestionIntegrationTests {
 		Map<String, Object> reversal = with(with(transaction(), "transactionType", "REVERSAL"), "direction", "CREDIT");
 
 		ingest(reversal).andExpect(jsonPath("$.results[0].outcome").value("INVALID"))
-			.andExpect(jsonPath("$.results[0].errors").value(hasItem("relatedTransactionId: is required for a REVERSAL")));
+			.andExpect(
+					jsonPath("$.results[0].errors").value(hasItem("relatedTransactionId: is required for a REVERSAL")));
 	}
 
 	@Test
@@ -206,16 +215,17 @@ class TransactionIngestionIntegrationTests {
 	@Test
 	void rejectsABatchOverTheSizeLimitWithoutStoringAnything() throws Exception {
 		Map<?, ?>[] batch = new Map<?, ?>[6];
-		Arrays.setAll(batch, i -> transaction());
+		Arrays.setAll(batch, (i) -> transaction());
 
 		ingest(batch).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.detail").value("transactions must not contain more than 5 transactions"));
 		assertThat(storedCount()).isZero();
 	}
 
-	private ResultActions ingest(Map<?, ?>... transactions) throws Exception {
+	private ResultActions ingest(final Map<?, ?>... transactions) throws Exception {
 		String body = this.jsonMapper.writeValueAsString(Map.of("transactions", List.of(transactions)));
-		return this.mvc.perform(post("/api/v1/transactions/batch").contentType(MediaType.APPLICATION_JSON).content(body));
+		return this.mvc
+			.perform(post("/api/v1/transactions/batch").contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	private Map<String, Object> transaction() {
@@ -239,7 +249,8 @@ class TransactionIngestionIntegrationTests {
 		return transaction;
 	}
 
-	private static Map<String, Object> with(Map<String, Object> transaction, String field, Object value) {
+	private static Map<String, Object> with(final Map<String, Object> transaction, final String field,
+			final Object value) {
 		transaction.put(field, value);
 		return transaction;
 	}

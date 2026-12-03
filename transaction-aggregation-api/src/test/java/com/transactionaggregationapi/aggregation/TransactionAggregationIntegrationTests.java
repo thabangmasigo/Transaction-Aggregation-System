@@ -124,8 +124,9 @@ class TransactionAggregationIntegrationTests {
 				with(transaction("CREDIT", "30.00"), "transactionType", "EFT_RECEIVED"),
 				with(transaction("DEBIT", "40.00"), "accountNumber", "1000009999"));
 
-		aggregate(with(query(), "filters", Map.of("accountNumbers", List.of(ACCOUNT), "directions", List.of("DEBIT"),
-				"channels", List.of("ONLINE", "ATM"))))
+		aggregate(with(query(), "filters",
+				Map.of("accountNumbers", List.of(ACCOUNT), "directions", List.of("DEBIT"), "channels",
+						List.of("ONLINE", "ATM"))))
 			.andExpect(jsonPath("$.groups[0].count").value(1))
 			.andExpect(jsonPath("$.groups[0].debitTotal").value("20.0000"));
 	}
@@ -169,7 +170,8 @@ class TransactionAggregationIntegrationTests {
 		expectBadRequest(with(query(), "customerId", " "), "customerId: must not be blank");
 		expectBadRequest(without(query(), "to"), "to: must not be null");
 		expectBadRequest(with(with(query(), "from", TO), "to", FROM), "to: must be after from");
-		expectBadRequest(with(query(), "to", "2026-12-01T00:00:00+02:00"), "to: must not be more than 40 days after from");
+		expectBadRequest(with(query(), "to", "2026-12-01T00:00:00+02:00"),
+				"to: must not be more than 40 days after from");
 		expectBadRequest(with(query(), "groupBy", List.of("SHOE_SIZE")), null);
 		expectBadRequest(with(query(), "groupBy", List.of("DAY", "CHANNEL", "DIRECTION", "ACCOUNT_TYPE")),
 				"groupBy: must not contain more than 3 dimensions besides CURRENCY");
@@ -185,9 +187,9 @@ class TransactionAggregationIntegrationTests {
 
 		aggregate(invalid).andExpect(status().isBadRequest())
 			.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-			.andExpect(jsonPath("$.errors").value(contains("customerId: must not be blank",
-					"size: must be greater than or equal to 10",
-					"timeZone: must be an IANA time zone id such as Africa/Johannesburg")));
+			.andExpect(jsonPath("$.errors")
+				.value(contains("customerId: must not be blank", "size: must be greater than or equal to 10",
+						"timeZone: must be an IANA time zone id such as Africa/Johannesburg")));
 	}
 
 	@Test
@@ -200,7 +202,7 @@ class TransactionAggregationIntegrationTests {
 			.andExpect(content().string(not(containsString(ACCOUNT))));
 	}
 
-	private void expectBadRequest(Map<String, Object> query, String detail) throws Exception {
+	private void expectBadRequest(final Map<String, Object> query, final String detail) throws Exception {
 		ResultActions result = aggregate(query).andExpect(status().isBadRequest());
 		if (detail != null) {
 			result.andExpect(jsonPath("$.detail").value(containsString(detail)));
@@ -215,13 +217,13 @@ class TransactionAggregationIntegrationTests {
 		return query;
 	}
 
-	private ResultActions aggregate(Map<String, Object> query) throws Exception {
+	private ResultActions aggregate(final Map<String, Object> query) throws Exception {
 		return this.mvc.perform(post("/api/v1/transactions/aggregates/query").contentType(MediaType.APPLICATION_JSON)
 			.content(this.jsonMapper.writeValueAsString(query)));
 	}
 
 	@SafeVarargs
-	private void store(Map<String, Object>... transactions) throws Exception {
+	private void store(final Map<String, Object>... transactions) throws Exception {
 		this.mvc
 			.perform(post("/api/v1/transactions/batch").contentType(MediaType.APPLICATION_JSON)
 				.content(this.jsonMapper.writeValueAsString(Map.of("transactions", List.of(transactions)))))
@@ -229,7 +231,7 @@ class TransactionAggregationIntegrationTests {
 			.andExpect(jsonPath("$.failed").value(0));
 	}
 
-	private Map<String, Object> transaction(String direction, String amount) {
+	private Map<String, Object> transaction(final String direction, final String amount) {
 		Map<String, Object> transaction = new HashMap<>();
 		transaction.put("transactionId", UUID.randomUUID().toString());
 		transaction.put("sourceSystem", "CARD_SWITCH");
@@ -246,21 +248,24 @@ class TransactionAggregationIntegrationTests {
 		return transaction;
 	}
 
-	private static Map<String, Object> with(Map<String, Object> map, String field, Object value) {
+	private static Map<String, Object> with(final Map<String, Object> map, final String field, final Object value) {
 		map.put(field, value);
 		return map;
 	}
 
-	private static Map<String, Object> without(Map<String, Object> map, String field) {
+	private static Map<String, Object> without(final Map<String, Object> map, final String field) {
 		map.remove(field);
 		return map;
 	}
 
-	/** Matches a serialized date-time that denotes the same instant, whatever offset it is written with. */
-	private static org.hamcrest.Matcher<Object> sameInstant(String expected) {
+	/**
+	 * Matches a serialized date-time that denotes the same instant, whatever offset it is
+	 * written with.
+	 */
+	private static org.hamcrest.Matcher<Object> sameInstant(final String expected) {
 		return new org.hamcrest.CustomTypeSafeMatcher<>("the same instant as " + expected) {
 			@Override
-			protected boolean matchesSafely(Object actual) {
+			protected boolean matchesSafely(final Object actual) {
 				return OffsetDateTime.parse(actual.toString()).isEqual(OffsetDateTime.parse(expected));
 			}
 		};

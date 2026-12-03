@@ -19,10 +19,12 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Records file events in the database and acknowledges them straight away; files are processed separately, one at a
- * time (see {@link FileProcessing}). A valid file is {@code QUEUED} and an invalid one {@code REJECTED}. A file id
- * that's already known is ignored, unless its file ended rejected, failed or cancelled: then it's queued again. A
- * {@code CANCEL} event cancels the file. If the database is unavailable the event is retried until it's recorded.
+ * Records file events in the database and acknowledges them straight away; files are
+ * processed separately, one at a time (see {@link FileProcessing}). A valid file is
+ * {@code QUEUED} and an invalid one {@code REJECTED}. A file id that's already known is
+ * ignored, unless its file ended rejected, failed or cancelled: then it's queued again. A
+ * {@code CANCEL} event cancels the file. If the database is unavailable the event is
+ * retried until it's recorded.
  * <p>
  * Where an event sat on Kafka is logged, not stored: the database knows files, not Kafka.
  */
@@ -41,8 +43,8 @@ class FileEventListener {
 
 	private final Validator validator;
 
-	FileEventListener(FileRepository files, FileLifecycle lifecycle, FileMetrics metrics, JsonMapper jsonMapper,
-			Validator validator) {
+	FileEventListener(final FileRepository files, final FileLifecycle lifecycle, final FileMetrics metrics,
+			final JsonMapper jsonMapper, final Validator validator) {
 		this.files = files;
 		this.lifecycle = lifecycle;
 		this.metrics = metrics;
@@ -52,7 +54,7 @@ class FileEventListener {
 
 	@KafkaListener(topics = "${transaction-aggregator.topics.file-events.name}",
 			groupId = "${transaction-aggregator.files.consumer-group}")
-	void onFileEvent(ConsumerRecord<String, String> record) {
+	void onFileEvent(final ConsumerRecord<String, String> record) {
 		Instant receivedAt = Instant.now();
 		FileEvent event = parse(record.value());
 		List<String> errors = (event != null) ? validate(event)
@@ -102,7 +104,7 @@ class FileEventListener {
 		}
 	}
 
-	private FileEvent parse(String value) {
+	private FileEvent parse(final String value) {
 		try {
 			return (value != null) ? this.jsonMapper.readValue(value, FileEvent.class) : null;
 		}
@@ -111,20 +113,24 @@ class FileEventListener {
 		}
 	}
 
-	private List<String> validate(FileEvent event) {
+	private List<String> validate(final FileEvent event) {
 		List<String> errors = new ArrayList<>(this.validator.validate(event)
 			.stream()
-			.map(v -> v.getPropertyPath() + ": " + v.getMessage())
+			.map((v) -> v.getPropertyPath() + ": " + v.getMessage())
 			.sorted(Comparator.naturalOrder())
 			.toList());
-		if (event.actionOrDefault() == FileEvent.Action.SUBMIT && (event.location() == null || event.location().isBlank())) {
+		if (event.actionOrDefault() == FileEvent.Action.SUBMIT
+				&& (event.location() == null || event.location().isBlank())) {
 			errors.add("location: must not be blank");
 		}
 		return errors;
 	}
 
-	/** The event as JSON for the record: unchanged when it's JSON, as a JSON string otherwise. */
-	private String asJson(String value) {
+	/**
+	 * The event as JSON for the record: unchanged when it's JSON, as a JSON string
+	 * otherwise.
+	 */
+	private String asJson(final String value) {
 		if (value == null) {
 			return "null";
 		}
@@ -137,8 +143,11 @@ class FileEventListener {
 		}
 	}
 
-	/** The event's file id, or else its key, or failing both a generated one (logged with the event's position). */
-	private static String fileId(ConsumerRecord<?, ?> record, FileEvent event) {
+	/**
+	 * The event's file id, or else its key, or failing both a generated one (logged with
+	 * the event's position).
+	 */
+	private static String fileId(final ConsumerRecord<?, ?> record, final FileEvent event) {
 		if (event != null && event.fileId() != null && !event.fileId().isBlank() && event.fileId().length() <= 100) {
 			return event.fileId();
 		}

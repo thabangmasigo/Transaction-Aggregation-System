@@ -15,20 +15,25 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Settings of file ingestion (the topics are with the worker's other topics).
- * @param consumerGroup consumer group of the file events listener (the transaction events listener has its own)
+ *
+ * @param consumerGroup consumer group of the file events listener (the transaction events
+ * listener has its own)
  * @param pollInterval how often the queue is checked for the next file
  * @param outboxRelayInterval how often pending file outcome events are sent
- * @param maxAttempts attempts at a file without progress (S3 or the API unavailable) before it's failed
+ * @param maxAttempts attempts at a file without progress (S3 or the API unavailable)
+ * before it's failed
  * @param retryInitialDelay delay before the second attempt, doubling for each one after
  */
 @Validated
 @ConfigurationProperties("transaction-aggregator.files")
 public record FileProperties(@NotBlank String consumerGroup, @NotNull Duration pollInterval,
-		@NotNull Duration outboxRelayInterval, @Min(1) int maxAttempts, @NotNull Duration retryInitialDelay, @NotNull Duration retryMaxDelay,
-		@Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
+		@NotNull Duration outboxRelayInterval, @Min(1) int maxAttempts, @NotNull Duration retryInitialDelay,
+		@NotNull Duration retryMaxDelay, @Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
 
 	/**
-	 * Where bad-transactions files go: {@code s3://<bucket or the input file's bucket>/<prefix><file id>/<name>}.
+	 * Where bad-transactions files go:
+	 * {@code s3://<bucket or the input file's bucket>/<prefix><file id>/<name>}.
+	 *
 	 * @param bucket empty to write next to the input file, in its bucket
 	 */
 	public record BadFiles(String bucket,
@@ -37,8 +42,12 @@ public record FileProperties(@NotBlank String consumerGroup, @NotNull Duration p
 	}
 
 	/**
-	 * @param endpoint empty for AWS itself; set for an S3-compatible store such as the local emulator
-	 * @param pathStyleAccess {@code true} for most S3-compatible stores, which don't support bucket host names
+	 * How to reach S3.
+	 *
+	 * @param endpoint empty for AWS itself; set for an S3-compatible store such as the
+	 * local emulator
+	 * @param pathStyleAccess {@code true} for most S3-compatible stores, which don't
+	 * support bucket host names
 	 */
 	public record S3(@NotBlank String region, URI endpoint, @DefaultValue("false") boolean pathStyleAccess) {
 

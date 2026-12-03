@@ -23,14 +23,16 @@ import com.transactionaggregation.ingestion.source.SourceTransactionMapper;
 import org.springframework.stereotype.Component;
 
 /**
- * Streams a file's records to the API, resuming after its checkpoint. Records are transformed like transaction events
- * (see {@link SourceTransactionMapper}) and sent in batches of the API's batch size. Each batch's outcome is saved in
- * one transaction: the records that couldn't be stored, and the checkpoint after the batch. After a crash or restart
- * the file resumes after the last saved batch; a batch sent again is harmless, since the API stores idempotently and a
- * record's first failure is kept.
+ * Streams a file's records to the API, resuming after its checkpoint. Records are
+ * transformed like transaction events (see {@link SourceTransactionMapper}) and sent in
+ * batches of the API's batch size. Each batch's outcome is saved in one transaction: the
+ * records that couldn't be stored, and the checkpoint after the batch. After a crash or
+ * restart the file resumes after the last saved batch; a batch sent again is harmless,
+ * since the API stores idempotently and a record's first failure is kept.
  * <p>
- * It stops after a batch if the file was cancelled, and before the next record if the worker is shutting down. If the
- * API or S3 is unavailable it throws, and the file is tried again from its checkpoint later.
+ * It stops after a batch if the file was cancelled, and before the next record if the
+ * worker is shutting down. If the API or S3 is unavailable it throws, and the file is
+ * tried again from its checkpoint later.
  */
 @Component
 class FileIngestion {
@@ -41,7 +43,9 @@ class FileIngestion {
 		READ,
 		/** Stopped because the file was cancelled. */
 		CANCELLED,
-		/** Stopped because the worker is shutting down; resumes from the last checkpoint. */
+		/**
+		 * Stopped because the worker is shutting down; resumes from the last checkpoint.
+		 */
 		STOPPED
 
 	}
@@ -58,8 +62,8 @@ class FileIngestion {
 
 	private final int batchSize;
 
-	FileIngestion(FileStore fileStore, SourceTransactionMapper mapper, AggregationApiClient api, FileRepository files,
-			FileMetrics metrics, WorkerProperties properties) {
+	FileIngestion(final FileStore fileStore, final SourceTransactionMapper mapper, final AggregationApiClient api,
+			final FileRepository files, final FileMetrics metrics, final WorkerProperties properties) {
 		this.fileStore = fileStore;
 		this.mapper = mapper;
 		this.api = api;
@@ -68,20 +72,22 @@ class FileIngestion {
 		this.batchSize = properties.aggregationApi().batchSize();
 	}
 
-	Outcome ingest(TrackedFile file, BooleanSupplier stopping) {
+	Outcome ingest(final TrackedFile file, final BooleanSupplier stopping) {
 		if (file.recordsRead() != null) {
-			return Outcome.READ; // read completely before a restart; only the bad-transactions file is left
+			return Outcome.READ; // read completely before a restart; only the
+									// bad-transactions file is left
 		}
 		Progress progress = new Progress(file);
 		List<String> columns;
 		try (InputStream input = this.fileStore.open(S3Location.parse(file.location()))) {
-			columns = RecordReader.read(input, FileFormat.valueOf(file.format()), record -> {
+			columns = RecordReader.read(input, FileFormat.valueOf(file.format()), (record) -> {
 				progress.recordsRead++;
 				if (record.number() <= file.checkpointRecord()) {
 					return; // sent before a restart
 				}
 				if (stopping.getAsBoolean()) {
-					throw new Stop(Outcome.STOPPED); // the batch so far isn't saved; it's read again on resume
+					throw new Stop(Outcome.STOPPED); // the batch so far isn't saved; it's
+														// read again on resume
 				}
 				progress.add(record, this.mapper);
 				if (progress.pending() >= this.batchSize && send(file, progress)) {
@@ -110,7 +116,7 @@ class FileIngestion {
 	 * Sends the batch to the API and saves its outcome with the checkpoint after it.
 	 * @return whether the file was cancelled meanwhile
 	 */
-	private boolean send(TrackedFile file, Progress progress) {
+	private boolean send(final TrackedFile file, final Progress progress) {
 		List<Progress.Item> batch = progress.batch;
 		List<BadRecord> bad = new ArrayList<>(progress.unreadable);
 		long created = 0;
@@ -135,7 +141,8 @@ class FileIngestion {
 			}
 			catch (BatchRejectedException ex) {
 				// Sending the same batch again would be rejected again.
-				batch.forEach(item -> bad.add(new BadRecord(item.number(), "REJECTED", List.of(ex.getMessage()), item.payload())));
+				batch.forEach((item) -> bad
+					.add(new BadRecord(item.number(), "REJECTED", List.of(ex.getMessage()), item.payload())));
 			}
 		}
 		progress.created += created;
@@ -147,7 +154,10 @@ class FileIngestion {
 		return cancelled;
 	}
 
-	/** One pass over a file: its totals from the last checkpoint on, and the records not yet saved. */
+	/**
+	 * One pass over a file: its totals from the last checkpoint on, and the records not
+	 * yet saved.
+	 */
 	private static final class Progress {
 
 		private final List<Item> batch = new ArrayList<>();
@@ -162,25 +172,25 @@ class FileIngestion {
 
 		private long recordsRead;
 
-		Progress(TrackedFile file) {
+		Progress(final TrackedFile file) {
 			this.last = file.checkpointRecord();
 			this.created = file.recordsCreated();
 			this.duplicate = file.recordsDuplicate();
 		}
 
-		void add(RecordReader.Record record, SourceTransactionMapper mapper) {
+		void add(final RecordReader.Record record, final SourceTransactionMapper mapper) {
 			this.last = record.number();
 			switch (record) {
 				case RecordReader.Parsed parsed -> {
 					switch (mapper.map(parsed.value())) {
 						case SourceTransactionMapper.Mapped mapped ->
 							this.batch.add(new Item(record.number(), mapped.transaction(), parsed.value()));
-						case SourceTransactionMapper.Unreadable unreadable ->
-							this.unreadable.add(new BadRecord(record.number(), "UNREADABLE", unreadable.errors(), parsed.value()));
+						case SourceTransactionMapper.Unreadable notMapped -> this.unreadable
+							.add(new BadRecord(record.number(), "UNREADABLE", notMapped.errors(), parsed.value()));
 					}
 				}
-				case RecordReader.Unparsed unparsed ->
-					this.unreadable.add(new BadRecord(record.number(), "UNREADABLE", unparsed.errors(), unparsed.payload()));
+				case RecordReader.Unparsed unparsed -> this.unreadable
+					.add(new BadRecord(record.number(), "UNREADABLE", unparsed.errors(), unparsed.payload()));
 			}
 		}
 
@@ -208,7 +218,7 @@ class FileIngestion {
 
 		private final Outcome outcome;
 
-		Stop(Outcome outcome) {
+		Stop(final Outcome outcome) {
 			super(null, null, false, false);
 			this.outcome = outcome;
 		}

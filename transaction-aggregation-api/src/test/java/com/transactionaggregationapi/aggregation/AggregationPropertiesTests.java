@@ -18,17 +18,17 @@ class AggregationPropertiesTests {
 
 	@Test
 	void defaultsAreValid() {
-		this.runner.run(context -> assertThat(context).hasNotFailed()
+		this.runner.run((context) -> assertThat(context).hasNotFailed()
 			.getBean(AggregationProperties.class)
-			.satisfies(properties -> assertThat(properties.maxPageSize()).isEqualTo(1000)));
+			.satisfies((properties) -> assertThat(properties.maxPageSize()).isEqualTo(1000)));
 	}
 
 	@Test
 	void failsAtStartupWhenAPageSizeIsBelowTheRequestMinimum() {
 		this.runner.withPropertyValues("transaction-aggregation.aggregation.max-page-size=5")
-			.run(context -> assertThat(context).hasFailed());
+			.run((context) -> assertThat(context).hasFailed());
 		this.runner.withPropertyValues("transaction-aggregation.aggregation.default-page-size=5")
-			.run(context -> assertThat(context).hasFailed());
+			.run((context) -> assertThat(context).hasFailed());
 	}
 
 	@Configuration(proxyBeanMethods = false)

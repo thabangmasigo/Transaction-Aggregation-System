@@ -18,12 +18,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes the transactions of one input file that couldn't be stored, in the input's own format and column order, so
- * the file can be corrected and sent again. Each record keeps its original values and gains why it failed:
+ * Writes the transactions of one input file that couldn't be stored, in the input's own
+ * format and column order, so the file can be corrected and sent again. Each record keeps
+ * its original values and gains why it failed:
  * <ul>
- * <li>CSV: the input's columns, then {@code bad_record_number}, {@code bad_reason} and {@code bad_errors} (errors
- * separated by {@code "; "}).</li>
- * <li>JSON Lines: {@code {"record_number": 12, "reason": "INVALID", "errors": [...], "record": {original}}}.</li>
+ * <li>CSV: the input's columns, then {@code bad_record_number}, {@code bad_reason} and
+ * {@code bad_errors} (errors separated by {@code "; "}).</li>
+ * <li>JSON Lines: {@code {"record_number": 12, "reason": "INVALID", "errors": [...],
+ * "record": {original}}}.</li>
  * </ul>
  */
 public final class BadFileWriter {
@@ -35,8 +37,11 @@ public final class BadFileWriter {
 	private BadFileWriter() {
 	}
 
-	/** @param records in record number order, one per record */
-	public static byte[] write(FileFormat format, List<String> columns, List<BadRecord> records) {
+	/**
+	 * Writes the bad-transactions file's content.
+	 * @param records in record number order, one per record
+	 */
+	public static byte[] write(final FileFormat format, final List<String> columns, final List<BadRecord> records) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (Writer writer = new OutputStreamWriter(bytes, StandardCharsets.UTF_8)) {
 			switch (format) {
@@ -50,7 +55,7 @@ public final class BadFileWriter {
 		return bytes.toByteArray();
 	}
 
-	private static void writeCsv(Writer writer, List<String> columns, List<BadRecord> records)
+	private static void writeCsv(final Writer writer, final List<String> columns, final List<BadRecord> records)
 			throws IOException {
 		List<String> header = new ArrayList<>(columns);
 		header.addAll(CSV_COLUMNS);
@@ -67,12 +72,15 @@ public final class BadFileWriter {
 		}
 	}
 
-	/** The record's values in column order; anything that doesn't fit the columns is added to the errors. */
-	private static List<String> values(List<String> columns, String payload, List<String> errors) {
+	/**
+	 * The record's values in column order; anything that doesn't fit the columns is added
+	 * to the errors.
+	 */
+	private static List<String> values(final List<String> columns, final String payload, final List<String> errors) {
 		List<String> row = new ArrayList<>(columns.size());
 		JsonNode node = parse(payload);
 		if (node != null && node.isObject()) {
-			columns.forEach(column -> row.add(text(node.get(column))));
+			columns.forEach((column) -> row.add(text(node.get(column))));
 		}
 		else if (node != null && node.isArray()) {
 			for (int i = 0; i < columns.size(); i++) {
@@ -83,13 +91,13 @@ public final class BadFileWriter {
 			}
 		}
 		else {
-			columns.forEach(column -> row.add(""));
+			columns.forEach((column) -> row.add(""));
 			errors.add("original record: " + payload);
 		}
 		return row;
 	}
 
-	private static void writeJsonLines(Writer writer, List<BadRecord> records) throws IOException {
+	private static void writeJsonLines(final Writer writer, final List<BadRecord> records) throws IOException {
 		for (BadRecord bad : records) {
 			Map<String, Object> line = new LinkedHashMap<>();
 			line.put("record_number", bad.recordNumber());
@@ -102,7 +110,7 @@ public final class BadFileWriter {
 		}
 	}
 
-	private static JsonNode parse(String payload) {
+	private static JsonNode parse(final String payload) {
 		if (payload == null) {
 			return null;
 		}
@@ -114,7 +122,7 @@ public final class BadFileWriter {
 		}
 	}
 
-	private static String text(JsonNode value) {
+	private static String text(final JsonNode value) {
 		if (value == null || value.isNull()) {
 			return "";
 		}

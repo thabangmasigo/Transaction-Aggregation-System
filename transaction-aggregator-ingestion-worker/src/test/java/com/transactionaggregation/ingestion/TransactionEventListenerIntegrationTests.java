@@ -13,6 +13,7 @@ import com.transactionaggregation.ingestion.api.BatchIngestion;
 import com.transactionaggregation.ingestion.api.BatchRejectedException;
 import com.transactionaggregation.ingestion.api.CanonicalTransaction;
 import com.transactionaggregation.ingestion.events.BadTransaction;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.Config;
@@ -22,7 +23,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.config.TopicConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,7 +77,8 @@ class TransactionEventListenerIntegrationTests {
 
 	@BeforeEach
 	void setUp() {
-		// A fresh key per test, so each test only looks at its own events on the shared topics.
+		// A fresh key per test, so each test only looks at its own events on the shared
+		// topics.
 		this.key = "CUST-" + UUID.randomUUID();
 		Map<String, Object> props = KafkaTestUtils.consumerProps(this.broker, "test-" + this.key, false);
 		this.badTransactions = new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(),
@@ -94,8 +95,10 @@ class TransactionEventListenerIntegrationTests {
 
 	@Test
 	void createsTheTopicsItOwnsAsDefined() throws Exception {
-		try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
-			Map<String, TopicDescription> topics = admin.describeTopics(List.of("transaction-events", "bad-transactions"))
+		try (Admin admin = Admin
+			.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
+			Map<String, TopicDescription> topics = admin
+				.describeTopics(List.of("transaction-events", "bad-transactions"))
 				.allTopicNames()
 				.get();
 			assertThat(topics.get("transaction-events").partitions()).hasSize(4);
@@ -116,18 +119,22 @@ class TransactionEventListenerIntegrationTests {
 	void isHealthyWhenKafkaIsReachableAndTheListenerRuns() {
 		org.springframework.boot.health.contributor.Health health = this.kafka.health(true);
 		assertThat(health.getStatus()).isEqualTo(org.springframework.boot.health.contributor.Status.UP);
-		assertThat(health.getDetails()).containsEntry("brokers", 1).containsEntry("listeners", 2); // transaction events and file events
+		assertThat(health.getDetails()).containsEntry("brokers", 1).containsEntry("listeners", 2); // transaction
+																									// events
+																									// and
+																									// file
+																									// events
 	}
 
 	@Test
 	void sendsTransformedTransactionsToTheApiInBatches() {
 		answerEveryTransactionWith("SUCCESS", "CREATED");
-		List<String> ids = IntStream.range(0, 3).mapToObj(i -> UUID.randomUUID().toString()).toList();
+		List<String> ids = IntStream.range(0, 3).mapToObj((i) -> UUID.randomUUID().toString()).toList();
 
-		ids.forEach(id -> publish(event(id, "10.00")));
+		ids.forEach((id) -> publish(event(id, "10.00")));
 
 		await().untilAsserted(() -> assertThat(sentIds()).containsExactlyElementsOf(ids));
-		assertThat(this.sent).allSatisfy(batch -> assertThat(batch).hasSizeLessThanOrEqualTo(2));
+		assertThat(this.sent).allSatisfy((batch) -> assertThat(batch).hasSizeLessThanOrEqualTo(2));
 		CanonicalTransaction first = sentTransactions().getFirst();
 		assertThat(first.customerId()).isEqualTo(this.key);
 		assertThat(first.amount()).isEqualTo("10.00");
@@ -139,16 +146,17 @@ class TransactionEventListenerIntegrationTests {
 	void sendsWhatCannotBeStoredToTheBadTransactionsTopic() {
 		String invalid = UUID.randomUUID().toString();
 		String conflict = UUID.randomUUID().toString();
-		given(this.api.ingest(anyList())).willAnswer(invocation -> {
+		given(this.api.ingest(anyList())).willAnswer((invocation) -> {
 			List<CanonicalTransaction> batch = invocation.getArgument(0);
 			this.sent.add(List.copyOf(batch));
-			return IntStream.range(0, batch.size()).mapToObj(i -> {
+			return IntStream.range(0, batch.size()).mapToObj((i) -> {
 				String id = batch.get(i).transactionId();
 				if (id.equals(invalid)) {
 					return result(i, id, "FAILURE", "INVALID", List.of("amount: must be greater than 0"));
 				}
 				if (id.equals(conflict)) {
-					return result(i, id, "FAILURE", "CONFLICT", List.of("transactionId: already stored with different content"));
+					return result(i, id, "FAILURE", "CONFLICT",
+							List.of("transactionId: already stored with different content"));
 				}
 				return result(i, id, "SUCCESS", "CREATED", List.of());
 			}).toList();
@@ -185,7 +193,8 @@ class TransactionEventListenerIntegrationTests {
 
 	@Test
 	void sendsABatchTheApiRejectsToTheBadTransactionsTopic() {
-		given(this.api.ingest(anyList())).willThrow(new BatchRejectedException("API rejected the batch with 400: nope"));
+		given(this.api.ingest(anyList()))
+			.willThrow(new BatchRejectedException("API rejected the batch with 400: nope"));
 		String id = UUID.randomUUID().toString();
 
 		publish(event(id, "1.00"));
@@ -199,7 +208,7 @@ class TransactionEventListenerIntegrationTests {
 	@Test
 	void retriesWhileTheApiIsUnavailable() {
 		List<String> attempts = new CopyOnWriteArrayList<>();
-		given(this.api.ingest(anyList())).willAnswer(invocation -> {
+		given(this.api.ingest(anyList())).willAnswer((invocation) -> {
 			List<CanonicalTransaction> batch = invocation.getArgument(0);
 			attempts.add(batch.getFirst().transactionId());
 			if (attempts.size() < 3) {
@@ -227,44 +236,47 @@ class TransactionEventListenerIntegrationTests {
 		return counts;
 	}
 
-	private void answerEveryTransactionWith(String status, String outcome) {
-		given(this.api.ingest(anyList())).willAnswer(invocation -> {
+	private void answerEveryTransactionWith(final String status, final String outcome) {
+		given(this.api.ingest(anyList())).willAnswer((invocation) -> {
 			List<CanonicalTransaction> batch = invocation.getArgument(0);
 			this.sent.add(List.copyOf(batch));
 			return IntStream.range(0, batch.size())
-				.mapToObj(i -> result(i, batch.get(i).transactionId(), status, outcome, List.of()))
+				.mapToObj((i) -> result(i, batch.get(i).transactionId(), status, outcome, List.of()))
 				.toList();
 		});
 	}
 
-	private static BatchIngestion.Result result(int index, String id, String status, String outcome,
-			List<String> errors) {
+	private static BatchIngestion.Result result(final int index, final String id, final String status,
+			final String outcome, final List<String> errors) {
 		return new BatchIngestion.Result(index, id, BatchIngestion.Status.valueOf(status), outcome, errors);
 	}
 
-	private void publish(String value) {
+	private void publish(final String value) {
 		this.kafkaTemplate.send("transaction-events", this.key, value).join();
 	}
 
-	private String event(String transactionId, String amount) {
+	private String event(final String transactionId, final String amount) {
 		return """
 				{"transaction_id":"%s","source_system":"CARD_SWITCH","source_reference":"CS%s","customer_id":"%s",\
 				"account_number":"1000002300","account_type":"CHEQUE","transaction_type":"CARD_PURCHASE",\
 				"direction":"DEBIT","amount":"%s","currency":"ZAR","transaction_timestamp":"2026-10-01T10:00:00+02:00",\
-				"channel":"POS","merchant_name":"","related_transaction_id":""}"""
-			.formatted(transactionId, transactionId.substring(0, 8), this.key, amount);
+				"channel":"POS","merchant_name":"","related_transaction_id":""}""".formatted(transactionId,
+				transactionId.substring(0, 8), this.key, amount);
 	}
 
 	private List<CanonicalTransaction> sentTransactions() {
-		return this.sent.stream().flatMap(List::stream).filter(t -> this.key.equals(t.customerId())).toList();
+		return this.sent.stream().flatMap(List::stream).filter((t) -> this.key.equals(t.customerId())).toList();
 	}
 
 	private List<String> sentIds() {
 		return sentTransactions().stream().map(CanonicalTransaction::transactionId).toList();
 	}
 
-	/** Reads this test's bad transactions until {@code expected} have arrived, or a short while when 0. */
-	private List<BadTransaction> badTransactions(int expected) {
+	/**
+	 * Reads this test's bad transactions until {@code expected} have arrived, or a short
+	 * while when 0.
+	 */
+	private List<BadTransaction> badTransactions(final int expected) {
 		List<BadTransaction> found = new ArrayList<>();
 		long deadline = System.nanoTime() + Duration.ofSeconds((expected == 0) ? 3 : 20).toNanos();
 		while (System.nanoTime() < deadline && (expected == 0 || found.size() < expected)) {

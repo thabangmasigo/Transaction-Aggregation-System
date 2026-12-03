@@ -9,20 +9,21 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
 /**
- * Validates {@link ValidAggregationRequest}. Created by Spring's constraint validator factory, so the configured
- * limits are injected. Messages are plain text built from configuration, never from request values, so an error
- * can't repeat an identifier that was sent.
+ * Validates {@link ValidAggregationRequest}. Created by Spring's constraint validator
+ * factory, so the configured limits are injected. Messages are plain text built from
+ * configuration, never from request values, so an error can't repeat an identifier that
+ * was sent.
  */
 class AggregationRequestValidator implements ConstraintValidator<ValidAggregationRequest, AggregationRequest> {
 
 	private final AggregationProperties properties;
 
-	AggregationRequestValidator(AggregationProperties properties) {
+	AggregationRequestValidator(final AggregationProperties properties) {
 		this.properties = properties;
 	}
 
 	@Override
-	public boolean isValid(AggregationRequest request, ConstraintValidatorContext context) {
+	public boolean isValid(final AggregationRequest request, final ConstraintValidatorContext context) {
 		if (request == null) {
 			return true;
 		}
@@ -46,7 +47,8 @@ class AggregationRequestValidator implements ConstraintValidator<ValidAggregatio
 						+ " dimensions besides CURRENCY");
 			}
 		}
-		// Region ids only: PostgreSQL reads POSIX-style offsets such as "+02:00" with the sign inverted.
+		// Region ids only: PostgreSQL reads POSIX-style offsets such as "+02:00" with the
+		// sign inverted.
 		if (request.timeZone() != null && !ZoneId.getAvailableZoneIds().contains(request.timeZone())) {
 			violations.add("timeZone", "must be an IANA time zone id such as Africa/Johannesburg");
 		}
@@ -62,11 +64,11 @@ class AggregationRequestValidator implements ConstraintValidator<ValidAggregatio
 
 		private boolean found;
 
-		Violations(ConstraintValidatorContext context) {
+		Violations(final ConstraintValidatorContext context) {
 			this.context = context;
 		}
 
-		void add(String field, String message) {
+		void add(final String field, final String message) {
 			// Escape so the validator's message interpolation treats the text literally.
 			String literal = message.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}").replace("$", "\\$");
 			this.context.buildConstraintViolationWithTemplate(literal).addPropertyNode(field).addConstraintViolation();

@@ -14,8 +14,9 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns one item of a batch into a valid {@link Transaction}, or explains why it can't. Items are read one at a
- * time so that a single bad item fails on its own instead of failing the whole batch.
+ * Turns one item of a batch into a valid {@link Transaction}, or explains why it can't.
+ * Items are read one at a time so that a single bad item fails on its own instead of
+ * failing the whole batch.
  */
 @Component
 public class TransactionReader {
@@ -24,12 +25,12 @@ public class TransactionReader {
 
 	private final Validator validator;
 
-	TransactionReader(JsonMapper jsonMapper, Validator validator) {
+	TransactionReader(final JsonMapper jsonMapper, final Validator validator) {
 		this.jsonMapper = jsonMapper;
 		this.validator = validator;
 	}
 
-	Result read(JsonNode item) {
+	Result read(final JsonNode item) {
 		if (item == null || !item.isObject()) {
 			return new Invalid(null, List.of("transaction must be a JSON object"));
 		}
@@ -44,7 +45,7 @@ public class TransactionReader {
 		List<String> errors = new ArrayList<>(this.validator.validate(transaction)
 			.stream()
 			.sorted(Comparator.comparing((ConstraintViolation<Transaction> v) -> v.getPropertyPath().toString()))
-			.map(v -> v.getPropertyPath() + ": " + v.getMessage())
+			.map((v) -> v.getPropertyPath() + ": " + v.getMessage())
 			.toList());
 		if (errors.isEmpty()) {
 			checkCurrencyAndAmount(transaction, errors);
@@ -56,7 +57,7 @@ public class TransactionReader {
 		return errors.isEmpty() ? new Valid(transaction) : new Invalid(transactionId, errors);
 	}
 
-	private static void checkCurrencyAndAmount(Transaction transaction, List<String> errors) {
+	private static void checkCurrencyAndAmount(final Transaction transaction, final List<String> errors) {
 		Currency currency;
 		try {
 			currency = Currency.getInstance(transaction.currency());
@@ -71,15 +72,15 @@ public class TransactionReader {
 		}
 	}
 
-	private static String rawTransactionId(JsonNode item) {
+	private static String rawTransactionId(final JsonNode item) {
 		JsonNode id = item.get("transactionId");
 		return (id != null && id.isString()) ? id.stringValue() : null;
 	}
 
-	private static String describe(JacksonException ex) {
+	private static String describe(final JacksonException ex) {
 		String field = ex.getPath()
 			.stream()
-			.map(reference -> (reference.getPropertyName() != null) ? reference.getPropertyName()
+			.map((reference) -> (reference.getPropertyName() != null) ? reference.getPropertyName()
 					: "[" + reference.getIndex() + "]")
 			.reduce((a, b) -> a + "." + b)
 			.orElse("transaction");

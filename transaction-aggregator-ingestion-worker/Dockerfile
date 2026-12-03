@@ -6,7 +6,8 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
+# Tests and style checks run in development and CI; the shared style config (../config) isn't in this build context.
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests -Dcheckstyle.skip -Dspring-javaformat.validate.skip \
     && cp target/*.jar app.jar
 
 FROM eclipse-temurin:25-jre

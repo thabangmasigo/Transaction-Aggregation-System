@@ -17,10 +17,11 @@ import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.stereotype.Component;
 
 /**
- * The worker is healthy when it can reach the Kafka cluster and its listeners are running. Shown as {@code kafka} in
- * {@code /actuator/health} and part of the readiness group, not liveness: restarting the worker doesn't fix an
- * unreachable broker. A listener that is paused while a poll is being retried still counts as running; that state
- * shows up in {@code ingestion_retries_total} and consumer lag instead.
+ * The worker is healthy when it can reach the Kafka cluster and its listeners are
+ * running. Shown as {@code kafka} in {@code /actuator/health} and part of the readiness
+ * group, not liveness: restarting the worker doesn't fix an unreachable broker. A
+ * listener that is paused while a poll is being retried still counts as running; that
+ * state shows up in {@code ingestion_retries_total} and consumer lag instead.
  */
 @Component("kafka")
 class KafkaHealthIndicator extends AbstractHealthIndicator implements DisposableBean {
@@ -31,23 +32,26 @@ class KafkaHealthIndicator extends AbstractHealthIndicator implements Disposable
 
 	private final KafkaListenerEndpointRegistry listeners;
 
-	KafkaHealthIndicator(KafkaAdmin kafkaAdmin, KafkaListenerEndpointRegistry listeners) {
+	KafkaHealthIndicator(final KafkaAdmin kafkaAdmin, final KafkaListenerEndpointRegistry listeners) {
 		super("Kafka health check failed");
 		this.admin = Admin.create(kafkaAdmin.getConfigurationProperties());
 		this.listeners = listeners;
 	}
 
 	@Override
-	protected void doHealthCheck(Health.Builder builder) throws Exception {
+	protected void doHealthCheck(final Health.Builder builder) throws Exception {
 		Collection<Node> nodes = this.admin
 			.describeCluster(new DescribeClusterOptions().timeoutMs((int) TIMEOUT.toMillis()))
 			.nodes()
 			.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-		long stopped = this.listeners.getListenerContainers().stream().filter(c -> !c.isRunning()).count();
+		long stopped = this.listeners.getListenerContainers().stream().filter((c) -> !c.isRunning()).count();
 		builder.withDetail("brokers", nodes.size())
 			.withDetail("listeners", this.listeners.getListenerContainers().size())
 			.withDetail("pausedListeners",
-					this.listeners.getListenerContainers().stream().filter(MessageListenerContainer::isPauseRequested).count());
+					this.listeners.getListenerContainers()
+						.stream()
+						.filter(MessageListenerContainer::isPauseRequested)
+						.count());
 		if (nodes.isEmpty() || stopped > 0) {
 			builder.down().withDetail("stoppedListeners", stopped);
 		}

@@ -20,9 +20,9 @@ class SourceTransactionMapperTests {
 				 "description":"KWELA SUPERMARKET DURBAN","related_transaction_id":""}""";
 
 		assertThat(this.mapper.map(event)).isEqualTo(new SourceTransactionMapper.Mapped(new CanonicalTransaction(
-				"e0bd202c-54e1-4f3a-bba4-1ae0adf8f767", "CARD_SWITCH", "CS000000000078", "CUST00000231",
-				"1000002300", "CHEQUE", "CARD_PURCHASE", "DEBIT", "622.45", "ZAR", "2026-10-01T00:15:50.226+02:00",
-				"POS", "Kwela Supermarket", "5411", "Durban", "KWELA SUPERMARKET DURBAN", null)));
+				"e0bd202c-54e1-4f3a-bba4-1ae0adf8f767", "CARD_SWITCH", "CS000000000078", "CUST00000231", "1000002300",
+				"CHEQUE", "CARD_PURCHASE", "DEBIT", "622.45", "ZAR", "2026-10-01T00:15:50.226+02:00", "POS",
+				"Kwela Supermarket", "5411", "Durban", "KWELA SUPERMARKET DURBAN", null)));
 	}
 
 	@Test
@@ -57,13 +57,13 @@ class SourceTransactionMapperTests {
 			.isEqualTo(unreadable("amount: must be text or a number"));
 	}
 
-	private CanonicalTransaction mapped(String event) {
+	private CanonicalTransaction mapped(final String event) {
 		SourceTransactionMapper.Result result = this.mapper.map(event);
 		assertThat(result).isInstanceOf(SourceTransactionMapper.Mapped.class);
 		return ((SourceTransactionMapper.Mapped) result).transaction();
 	}
 
-	private static SourceTransactionMapper.Unreadable unreadable(String error) {
+	private static SourceTransactionMapper.Unreadable unreadable(final String error) {
 		return new SourceTransactionMapper.Unreadable(java.util.List.of(error));
 	}
 

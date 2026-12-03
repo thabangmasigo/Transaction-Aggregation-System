@@ -27,10 +27,11 @@ class BadFileWriterTests {
 
 	@Test
 	void keepsValuesThatDoNotFitTheColumnsInTheErrors() {
-		String csv = write(FileFormat.CSV, bad(1, "UNREADABLE", List.of("record has 4 fields, the header has 3"),
-				"[\"a\",\"b\",\"c\",\"d\"]"));
+		String csv = write(FileFormat.CSV,
+				bad(1, "UNREADABLE", List.of("record has 4 fields, the header has 3"), "[\"a\",\"b\",\"c\",\"d\"]"));
 
-		assertThat(csv).contains("a,b,c,1,UNREADABLE,\"record has 4 fields, the header has 3; original values: [\"\"a\"\",\"\"b\"\",\"\"c\"\",\"\"d\"\"]\"");
+		assertThat(csv).contains(
+				"a,b,c,1,UNREADABLE,\"record has 4 fields, the header has 3; original values: [\"\"a\"\",\"\"b\"\",\"\"c\"\",\"\"d\"\"]\"");
 	}
 
 	@Test
@@ -40,17 +41,19 @@ class BadFileWriterTests {
 						"{\"transaction_id\": \"t1\", \"amount\": \"10.00\"}"),
 				bad(3, "UNREADABLE", List.of("record is not valid JSON"), "not json"));
 
-		assertThat(jsonl).isEqualTo("""
-				{"record_number":1,"reason":"CONFLICT","errors":["transactionId: already stored with different content"],"record":{"transaction_id":"t1","amount":"10.00"}}
-				{"record_number":3,"reason":"UNREADABLE","errors":["record is not valid JSON"],"record":"not json"}
-				""");
+		assertThat(jsonl).isEqualTo(
+				"""
+						{"record_number":1,"reason":"CONFLICT","errors":["transactionId: already stored with different content"],"record":{"transaction_id":"t1","amount":"10.00"}}
+						{"record_number":3,"reason":"UNREADABLE","errors":["record is not valid JSON"],"record":"not json"}
+						""");
 	}
 
-	private static String write(FileFormat format, BadRecord... records) {
+	private static String write(final FileFormat format, final BadRecord... records) {
 		return new String(BadFileWriter.write(format, COLUMNS, List.of(records)), StandardCharsets.UTF_8);
 	}
 
-	private static BadRecord bad(long recordNumber, String reason, List<String> errors, String payload) {
+	private static BadRecord bad(final long recordNumber, final String reason, final List<String> errors,
+			final String payload) {
 		return new BadRecord(recordNumber, reason, errors, payload);
 	}
 

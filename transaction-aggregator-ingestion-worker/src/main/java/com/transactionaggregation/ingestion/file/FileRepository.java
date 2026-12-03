@@ -20,8 +20,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The {@code files} and {@code file_bad_records} tables. State changes are single statements guarded by the state
- * they start from, so a file never moves from a state it isn't in (e.g. a cancelled file can't later complete).
+ * The {@code files} and {@code file_bad_records} tables. State changes are single
+ * statements guarded by the state they start from, so a file never moves from a state it
+ * isn't in (e.g. a cancelled file can't later complete).
  */
 @Repository
 public class FileRepository {
@@ -33,17 +34,17 @@ public class FileRepository {
 
 	private final JsonMapper jsonMapper;
 
-	FileRepository(JdbcClient jdbc, JsonMapper jsonMapper) {
+	FileRepository(final JdbcClient jdbc, final JsonMapper jsonMapper) {
 		this.jdbc = jdbc;
 		this.jsonMapper = jsonMapper;
 	}
 
-	public Optional<TrackedFile> find(String fileId) {
+	public Optional<TrackedFile> find(final String fileId) {
 		return this.jdbc.sql("SELECT * FROM files WHERE file_id = :id").param("id", fileId).query(this::map).optional();
 	}
 
 	/** Records a newly received file, as {@code QUEUED}. */
-	void insert(ReceivedFile file) {
+	void insert(final ReceivedFile file) {
 		this.jdbc.sql("""
 				INSERT INTO files (file_id, state, location, file_name, source_system, business_date, format,
 				    expected_record_count, event, received_at, updated_at, errors)
@@ -53,12 +54,12 @@ public class FileRepository {
 	}
 
 	/**
-	 * Queues again a file that ended {@code REJECTED}, {@code FAILED} or {@code CANCELLED}, with the new file event's
-	 * details and its progress reset.
+	 * Queues again a file that ended {@code REJECTED}, {@code FAILED} or
+	 * {@code CANCELLED}, with the new file event's details and its progress reset.
 	 * @return whether it was queued
 	 */
 	@Transactional
-	boolean requeue(ReceivedFile file) {
+	boolean requeue(final ReceivedFile file) {
 		boolean queued = this.jdbc.sql("""
 				UPDATE files SET state = 'QUEUED', location = :location, file_name = :fileName,
 				    source_system = :sourceSystem, business_date = :businessDate, format = :format,
@@ -84,7 +85,7 @@ public class FileRepository {
 	 * Starts the oldest queued file, if no file is being processed.
 	 * @return its id
 	 */
-	Optional<String> startNext(Instant now) {
+	Optional<String> startNext(final Instant now) {
 		return this.jdbc.sql("""
 				UPDATE files SET state = 'PROCESSING', started_at = :now, updated_at = :now
 				WHERE file_id = (SELECT file_id FROM files WHERE state = 'QUEUED'
@@ -95,12 +96,14 @@ public class FileRepository {
 	}
 
 	/**
-	 * Saves the outcome of a batch: its records that couldn't be stored, and the checkpoint after it. One
-	 * transaction, so a restart never loses failures or counts records twice.
-	 * @return whether cancelling the file was requested meanwhile (or it's no longer being processed)
+	 * Saves the outcome of a batch: its records that couldn't be stored, and the
+	 * checkpoint after it. One transaction, so a restart never loses failures or counts
+	 * records twice.
+	 * @return whether cancelling the file was requested meanwhile (or it's no longer
+	 * being processed)
 	 */
 	@Transactional
-	boolean checkpoint(String fileId, Checkpoint checkpoint, List<BadRecord> bad, Instant now) {
+	boolean checkpoint(final String fileId, final Checkpoint checkpoint, final List<BadRecord> bad, final Instant now) {
 		for (BadRecord record : bad) {
 			// A record seen again after a restart keeps its first outcome.
 			this.jdbc.sql("""
@@ -132,13 +135,18 @@ public class FileRepository {
 			.orElse(true);
 	}
 
-	/** The whole file has been read and sent; what's left is writing its bad-transactions file. */
-	void read(String fileId, long recordsRead, List<String> columns, List<String> warnings, Instant now) {
-		this.jdbc.sql("""
-				UPDATE files SET records_read = :read, columns = CAST(:columns AS jsonb), errors = CAST(:warnings AS jsonb),
-				    updated_at = :now
-				WHERE file_id = :id AND state = 'PROCESSING'
-				""")
+	/**
+	 * The whole file has been read and sent; what's left is writing its bad-transactions
+	 * file.
+	 */
+	void read(final String fileId, final long recordsRead, final List<String> columns, final List<String> warnings,
+			final Instant now) {
+		this.jdbc
+			.sql("""
+					UPDATE files SET records_read = :read, columns = CAST(:columns AS jsonb), errors = CAST(:warnings AS jsonb),
+					    updated_at = :now
+					WHERE file_id = :id AND state = 'PROCESSING'
+					""")
 			.param("id", fileId)
 			.param("read", recordsRead)
 			.param("columns", json(columns))
@@ -148,7 +156,7 @@ public class FileRepository {
 	}
 
 	/** The file's records that couldn't be stored, in record number order. */
-	List<BadRecord> badRecords(String fileId) {
+	List<BadRecord> badRecords(final String fileId) {
 		return this.jdbc.sql("""
 				SELECT record_number, reason, errors::text AS errors, payload FROM file_bad_records
 				WHERE file_id = :id ORDER BY record_number
@@ -159,8 +167,12 @@ public class FileRepository {
 			.list();
 	}
 
-	/** Reading failed for a passing reason; try again from the checkpoint at {@code nextAttemptAt}. */
-	void retryLater(String fileId, int attempts, Instant nextAttemptAt, String error, Instant now) {
+	/**
+	 * Reading failed for a passing reason; try again from the checkpoint at
+	 * {@code nextAttemptAt}.
+	 */
+	void retryLater(final String fileId, final int attempts, final Instant nextAttemptAt, final String error,
+			final Instant now) {
 		this.jdbc.sql("""
 				UPDATE files SET attempts = :attempts, next_attempt_at = :next, last_error = :error, updated_at = :now
 				WHERE file_id = :id AND state = 'PROCESSING'
@@ -174,7 +186,7 @@ public class FileRepository {
 	}
 
 	/** Asks processing of a file to stop at its next checkpoint. */
-	boolean requestCancel(String fileId, Instant now) {
+	boolean requestCancel(final String fileId, final Instant now) {
 		return this.jdbc.sql("""
 				UPDATE files SET cancel_requested = TRUE, updated_at = :now WHERE file_id = :id AND state = 'PROCESSING'
 				""").param("id", fileId).param("now", timestamp(now)).update() == 1;
@@ -185,7 +197,8 @@ public class FileRepository {
 	 * @param errors replaces the file's errors; {@code null} keeps them
 	 * @return whether it moved (not if it was already final)
 	 */
-	boolean finish(String fileId, FileState state, Long badRecords, String badFile, List<String> errors, Instant now) {
+	boolean finish(final String fileId, final FileState state, final Long badRecords, final String badFile,
+			final List<String> errors, final Instant now) {
 		return this.jdbc.sql("""
 				UPDATE files SET state = :state, finished_at = :now, updated_at = :now, bad_records = :badRecords,
 				    bad_file = :badFile, errors = CASE WHEN :replaceErrors THEN CAST(:errors AS jsonb) ELSE errors END
@@ -215,16 +228,7 @@ public class FileRepository {
 			.single();
 	}
 
-	record Backlog(long queued, long processing, Instant oldestQueued, Instant lastProgress) {
-
-	}
-
-	/** Progress after a batch: the last record sent, and the file's totals so far. */
-	record Checkpoint(long record, long created, long duplicate) {
-
-	}
-
-	private Map<String, Object> received(ReceivedFile file) {
+	private Map<String, Object> received(final ReceivedFile file) {
 		Map<String, Object> params = new HashMap<>();
 		params.put("id", file.fileId());
 		params.put("location", file.location());
@@ -239,7 +243,7 @@ public class FileRepository {
 		return params;
 	}
 
-	private TrackedFile map(ResultSet rs, int row) throws SQLException {
+	private TrackedFile map(final ResultSet rs, final int row) throws SQLException {
 		return new TrackedFile(rs.getString("file_id"), FileState.valueOf(rs.getString("state")),
 				rs.getString("location"), rs.getString("file_name"), rs.getString("source_system"),
 				rs.getObject("business_date", LocalDate.class), rs.getString("format"),
@@ -252,21 +256,31 @@ public class FileRepository {
 				rs.getBoolean("cancel_requested"));
 	}
 
-	private List<String> read(String json) {
+	private List<String> read(final String json) {
 		return (json != null) ? this.jsonMapper.readValue(json, STRINGS) : null;
 	}
 
-	private String json(Object value) {
+	private String json(final Object value) {
 		return this.jsonMapper.writeValueAsString(value);
 	}
 
-	private static OffsetDateTime timestamp(Instant instant) {
+	private static OffsetDateTime timestamp(final Instant instant) {
 		return (instant != null) ? instant.atOffset(ZoneOffset.UTC) : null;
 	}
 
-	private static Instant instant(ResultSet rs, String column) throws SQLException {
+	private static Instant instant(final ResultSet rs, final String column) throws SQLException {
 		OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
 		return (value != null) ? value.toInstant() : null;
+	}
+
+	/** Counts and ages of files not yet final. */
+	record Backlog(long queued, long processing, Instant oldestQueued, Instant lastProgress) {
+
+	}
+
+	/** Progress after a batch: the last record sent, and the file's totals so far. */
+	record Checkpoint(long record, long created, long duplicate) {
+
 	}
 
 }

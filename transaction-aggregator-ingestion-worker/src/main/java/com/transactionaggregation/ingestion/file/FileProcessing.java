@@ -21,16 +21,18 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Processes queued files one at a time, oldest first (the database allows only one file in {@code PROCESSING}). The
- * file being processed is picked up again after a restart and resumed after its checkpoint. Once a file has been read
- * completely, its bad-transactions file is written and it's {@code COMPLETED}.
+ * Processes queued files one at a time, oldest first (the database allows only one file
+ * in {@code PROCESSING}). The file being processed is picked up again after a restart and
+ * resumed after its checkpoint. Once a file has been read completely, its
+ * bad-transactions file is written and it's {@code COMPLETED}.
  * <p>
- * A file that fails for a passing reason (S3 or the API unavailable) is tried again from its checkpoint with backoff,
- * and {@code FAILED} after {@code max-attempts} attempts without progress. A file that can't be read at all (missing,
- * forbidden, not in its format) fails at once. On shutdown, processing stops before the next record.
+ * A file that fails for a passing reason (S3 or the API unavailable) is tried again from
+ * its checkpoint with backoff, and {@code FAILED} after {@code max-attempts} attempts
+ * without progress. A file that can't be read at all (missing, forbidden, not in its
+ * format) fails at once. On shutdown, processing stops before the next record.
  * <p>
- * Assumes a single worker instance processes files: a second one would resume the same file. The database still keeps
- * two instances from processing two files at once.
+ * Assumes a single worker instance processes files: a second one would resume the same
+ * file. The database still keeps two instances from processing two files at once.
  */
 @Component
 class FileProcessing implements ApplicationListener<ContextClosedEvent> {
@@ -49,8 +51,8 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 
 	private volatile boolean stopping;
 
-	FileProcessing(FileRepository files, FileIngestion ingestion, FileLifecycle lifecycle, FileStore fileStore,
-			FileProperties properties) {
+	FileProcessing(final FileRepository files, final FileIngestion ingestion, final FileLifecycle lifecycle,
+			final FileStore fileStore, final FileProperties properties) {
 		this.files = files;
 		this.ingestion = ingestion;
 		this.lifecycle = lifecycle;
@@ -88,19 +90,21 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 		process(file);
 	}
 
-	private void process(TrackedFile file) {
+	private void process(final TrackedFile file) {
 		try {
 			switch (this.ingestion.ingest(file, () -> this.stopping)) {
 				case READ -> complete(this.files.find(file.fileId()).orElseThrow());
 				case CANCELLED -> this.lifecycle.cancel(file.fileId());
-				case STOPPED -> logger.info("Stopped file {} for shutdown; it resumes on the next start", file.fileId());
+				case STOPPED ->
+					logger.info("Stopped file {} for shutdown; it resumes on the next start", file.fileId());
 			}
 		}
 		catch (FileUnavailableException ex) {
 			this.lifecycle.fail(file.fileId(), List.of(ex.getMessage()));
 		}
 		catch (RuntimeException ex) {
-			// Attempts since the last checkpoint: a checkpoint resets them, so a file that keeps progressing never fails.
+			// Attempts since the last checkpoint: a checkpoint resets them, so a file
+			// that keeps progressing never fails.
 			int attempts = this.files.find(file.fileId()).map(TrackedFile::attempts).orElse(0) + 1;
 			String error = rootMessage(ex);
 			if (attempts >= this.properties.maxAttempts()) {
@@ -114,8 +118,11 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 		}
 	}
 
-	/** Writes the bad-transactions file, if any record couldn't be stored, and completes the file. */
-	private void complete(TrackedFile file) {
+	/**
+	 * Writes the bad-transactions file, if any record couldn't be stored, and completes
+	 * the file.
+	 */
+	private void complete(final TrackedFile file) {
 		List<BadRecord> bad = this.files.badRecords(file.fileId());
 		String badFile = null;
 		if (!bad.isEmpty()) {
@@ -129,8 +136,10 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 		this.lifecycle.complete(file.fileId(), bad.size(), badFile);
 	}
 
-	/** {@code s3://<bucket>/<prefix><file id>/<input name without extension>.bad.<extension>} */
-	private S3Location badFileLocation(TrackedFile file, FileFormat format) {
+	/**
+	 * {@code s3://<bucket>/<prefix><file id>/<input name without extension>.bad.<extension>}
+	 */
+	private S3Location badFileLocation(final TrackedFile file, final FileFormat format) {
 		S3Location input = S3Location.parse(file.location());
 		String configured = this.properties.badFiles().bucket();
 		String bucket = (configured != null && !configured.isBlank()) ? configured : input.bucket();
@@ -141,18 +150,18 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 				this.properties.badFiles().prefix() + file.fileId() + "/" + base + ".bad." + format.extension());
 	}
 
-	private Duration backoff(int attempts) {
+	private Duration backoff(final int attempts) {
 		Duration delay = this.properties.retryInitialDelay().multipliedBy(1L << Math.min(attempts - 1, 20));
 		return (delay.compareTo(this.properties.retryMaxDelay()) > 0) ? this.properties.retryMaxDelay() : delay;
 	}
 
 	/** Shutdown begins: stop before the next record. */
 	@Override
-	public void onApplicationEvent(ContextClosedEvent event) {
+	public void onApplicationEvent(final ContextClosedEvent event) {
 		this.stopping = true;
 	}
 
-	private static String rootMessage(Throwable ex) {
+	private static String rootMessage(final Throwable ex) {
 		Throwable root = ex;
 		while (root.getCause() != null && root.getCause() != root) {
 			root = root.getCause();

@@ -146,7 +146,7 @@ class FileIngestionIntegrationTests {
 				""");
 		// Transformed like transaction events, in batches of the API's batch size.
 		assertThat(sentIds()).containsExactly("t1", "t2", "t4", "t5");
-		assertThat(this.sent).allSatisfy(batch -> assertThat(batch).hasSizeLessThanOrEqualTo(2));
+		assertThat(this.sent).allSatisfy((batch) -> assertThat(batch).hasSizeLessThanOrEqualTo(2));
 
 		JsonNode outcome = awaitOutcome(fileId);
 		assertThat(outcome.get("state").stringValue()).isEqualTo("COMPLETED");
@@ -161,15 +161,16 @@ class FileIngestionIntegrationTests {
 		String first = UUID.randomUUID().toString();
 		String second = UUID.randomUUID().toString();
 		String start = HEADER + "a1,CUST1,1.00,ZAR\n";
-		CountDownLatch resume = this.store.putPausing("s3://transaction-files/first.csv",
-				start + "a2,CUST2,2.00,ZAR\n", start.length());
+		CountDownLatch resume = this.store.putPausing("s3://transaction-files/first.csv", start + "a2,CUST2,2.00,ZAR\n",
+				start.length());
 		this.store.put("s3://transaction-files/second.csv", HEADER + "b1,CUST3,3.00,ZAR\n");
 
 		submit(first, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/first.csv\"}".formatted(first));
 		submit(second, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/second.csv\"}".formatted(second));
 
 		awaitState(first, FileState.PROCESSING);
-		// Both file events are acknowledged although neither file is done, and the second waits for the first.
+		// Both file events are acknowledged although neither file is done, and the second
+		// waits for the first.
 		await().untilAsserted(() -> assertThat(committedFileEvents()).isGreaterThanOrEqualTo(2));
 		await().during(Duration.ofSeconds(1))
 			.atMost(Duration.ofSeconds(3))
@@ -217,22 +218,27 @@ class FileIngestionIntegrationTests {
 	@Test
 	void completesAFileThatWasReadCompletelyBeforeARestart() {
 		String fileId = UUID.randomUUID().toString();
-		// Read and sent before a restart; only its bad file was left. The input isn't read again.
+		// Read and sent before a restart; only its bad file was left. The input isn't
+		// read again.
 		this.jdbc.sql("""
 				INSERT INTO files (file_id, state, location, file_name, format, event, received_at, started_at,
 				    updated_at, checkpoint_record, records_created, records_read, columns)
 				VALUES (:id, 'PROCESSING', 's3://transaction-files/gone.jsonl', 'gone.jsonl', 'JSONL', '{}', now(),
 				    now(), now(), 2, 1, 2, '[]')
 				""").param("id", fileId).update();
-		this.jdbc.sql("""
-				INSERT INTO file_bad_records (file_id, record_number, reason, errors, payload)
-				VALUES (:id, 2, 'CONFLICT', '["transactionId: already stored with different content"]', '{"transaction_id": "x"}')
-				""").param("id", fileId).update();
+		this.jdbc
+			.sql("""
+					INSERT INTO file_bad_records (file_id, record_number, reason, errors, payload)
+					VALUES (:id, 2, 'CONFLICT', '["transactionId: already stored with different content"]', '{"transaction_id": "x"}')
+					""")
+			.param("id", fileId)
+			.update();
 
 		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
-		assertThat(this.store.get(completed.badFile())).isEqualTo("""
-				{"record_number":2,"reason":"CONFLICT","errors":["transactionId: already stored with different content"],"record":{"transaction_id":"x"}}
-				""");
+		assertThat(this.store.get(completed.badFile())).isEqualTo(
+				"""
+						{"record_number":2,"reason":"CONFLICT","errors":["transactionId: already stored with different content"],"record":{"transaction_id":"x"}}
+						""");
 		assertThat(this.sent).isEmpty();
 	}
 
@@ -241,7 +247,7 @@ class FileIngestionIntegrationTests {
 		String fileId = UUID.randomUUID().toString();
 		this.store.put("s3://transaction-files/flaky.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
 		AtomicInteger calls = new AtomicInteger();
-		given(this.api.ingest(anyList())).willAnswer(invocation -> {
+		given(this.api.ingest(anyList())).willAnswer((invocation) -> {
 			if (calls.incrementAndGet() <= 2) {
 				throw new ResourceAccessException("Connection refused");
 			}
@@ -275,12 +281,14 @@ class FileIngestionIntegrationTests {
 	void recordsABatchTheApiRejectsAsBadRecords() {
 		String fileId = UUID.randomUUID().toString();
 		this.store.put("s3://transaction-files/rejected.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
-		given(this.api.ingest(anyList())).willThrow(new BatchRejectedException("API rejected the batch with 400: nope"));
+		given(this.api.ingest(anyList()))
+			.willThrow(new BatchRejectedException("API rejected the batch with 400: nope"));
 
 		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/rejected.csv\"}".formatted(fileId));
 
 		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
-		assertThat(this.store.get(completed.badFile())).contains("t1,CUST1,1.00,ZAR,1,REJECTED,API rejected the batch with 400: nope");
+		assertThat(this.store.get(completed.badFile()))
+			.contains("t1,CUST1,1.00,ZAR,1,REJECTED,API rejected the batch with 400: nope");
 	}
 
 	@Test
@@ -291,7 +299,8 @@ class FileIngestionIntegrationTests {
 				start + "t3,CUST3,3.00,ZAR\nt4,CUST4,4.00,ZAR\nt5,CUST5,5.00,ZAR\nt6,CUST6,6.00,ZAR\n", start.length());
 
 		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/long.csv\"}".formatted(fileId));
-		// Records 1 and 2 are sent and checkpointed, then reading waits for more of the file.
+		// Records 1 and 2 are sent and checkpointed, then reading waits for more of the
+		// file.
 		await().atMost(Duration.ofSeconds(20))
 			.until(() -> this.files.find(fileId).map(TrackedFile::checkpointRecord).orElse(0L) == 2);
 
@@ -363,8 +372,10 @@ class FileIngestionIntegrationTests {
 		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/once.csv\"}".formatted(fileId));
 		awaitState(fileId, FileState.COMPLETED);
 
-		await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-				assertThat(outcomesFor(fileId)).extracting(n -> n.get("state").stringValue()).containsExactly("COMPLETED"));
+		await().during(Duration.ofSeconds(1))
+			.atMost(Duration.ofSeconds(5))
+			.untilAsserted(() -> assertThat(outcomesFor(fileId)).extracting((n) -> n.get("state").stringValue())
+				.containsExactly("COMPLETED"));
 	}
 
 	@Test
@@ -374,26 +385,30 @@ class FileIngestionIntegrationTests {
 				WHERE table_schema = 'file_ingestion' AND table_name <> 'flyway_schema_history'
 				""").query(String.class).list();
 
-		assertThat(columns).isNotEmpty().noneMatch(c -> c.matches(".*(topic|partition|offset|kafka).*"));
+		assertThat(columns).isNotEmpty().noneMatch((c) -> c.matches(".*(topic|partition|offset|kafka).*"));
 	}
 
 	private void apiStoresValidTransactions() {
 		this.stored.clear();
 		this.sent.clear();
-		given(this.api.ingest(anyList())).willAnswer(invocation -> storeValid(invocation.getArgument(0)));
+		given(this.api.ingest(anyList())).willAnswer((invocation) -> storeValid(invocation.getArgument(0)));
 	}
 
-	/** Like the API: a negative amount is invalid, a transaction id seen before is a duplicate. */
-	private List<BatchIngestion.Result> storeValid(List<CanonicalTransaction> batch) {
+	/**
+	 * Like the API: a negative amount is invalid, a transaction id seen before is a
+	 * duplicate.
+	 */
+	private List<BatchIngestion.Result> storeValid(final List<CanonicalTransaction> batch) {
 		this.sent.add(List.copyOf(batch));
-		return IntStream.range(0, batch.size()).mapToObj(i -> {
+		return IntStream.range(0, batch.size()).mapToObj((i) -> {
 			CanonicalTransaction transaction = batch.get(i);
 			if (transaction.amount().startsWith("-")) {
-				return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.FAILURE, "INVALID",
-						List.of("amount: must be greater than 0"));
+				return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.FAILURE,
+						"INVALID", List.of("amount: must be greater than 0"));
 			}
 			String outcome = this.stored.add(transaction.transactionId()) ? "CREATED" : "DUPLICATE";
-			return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.SUCCESS, outcome, List.of());
+			return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.SUCCESS, outcome,
+					List.of());
 		}).toList();
 	}
 
@@ -401,38 +416,41 @@ class FileIngestionIntegrationTests {
 		return this.sent.stream().flatMap(List::stream).map(CanonicalTransaction::transactionId).toList();
 	}
 
-	private void submit(String fileId, String event) {
+	private void submit(final String fileId, final String event) {
 		this.kafkaTemplate.send("transaction-files", fileId, event).join();
 	}
 
-	private TrackedFile awaitState(String fileId, FileState state) {
+	private TrackedFile awaitState(final String fileId, final FileState state) {
 		await().atMost(Duration.ofSeconds(20))
-			.untilAsserted(() -> assertThat(this.files.find(fileId)).hasValueSatisfying(f -> assertThat(f.state()).isEqualTo(state)));
+			.untilAsserted(() -> assertThat(this.files.find(fileId))
+				.hasValueSatisfying((f) -> assertThat(f.state()).isEqualTo(state)));
 		return this.files.find(fileId).orElseThrow();
 	}
 
-	private JsonNode awaitOutcome(String fileId) {
+	private JsonNode awaitOutcome(final String fileId) {
 		await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(outcomesFor(fileId)).isNotEmpty());
 		return outcomesFor(fileId).getLast();
 	}
 
 	/** All outcome events for the file read so far, after reading what has arrived. */
-	private List<JsonNode> outcomesFor(String fileId) {
+	private List<JsonNode> outcomesFor(final String fileId) {
 		for (ConsumerRecord<String, String> record : this.outcomes.poll(Duration.ofMillis(200))) {
-			this.received.computeIfAbsent(record.key(), key -> new ArrayList<>()).add(this.jsonMapper.readTree(record.value()));
+			this.received.computeIfAbsent(record.key(), (key) -> new ArrayList<>())
+				.add(this.jsonMapper.readTree(record.value()));
 		}
 		return this.received.getOrDefault(fileId, List.of());
 	}
 
 	private long committedFileEvents() throws Exception {
-		try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
+		try (Admin admin = Admin
+			.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
 			return admin.listConsumerGroupOffsets("transaction-aggregator-file-intake")
 				.partitionsToOffsetAndMetadata()
 				.get()
 				.values()
 				.stream()
 				.filter(java.util.Objects::nonNull)
-				.mapToLong(offset -> offset.offset())
+				.mapToLong((offset) -> offset.offset())
 				.sum();
 		}
 	}
@@ -459,20 +477,20 @@ class FileIngestionIntegrationTests {
 			this.pausing.clear();
 		}
 
-		void put(String location, String content) {
+		void put(final String location, final String content) {
 			this.contents.put(location, content.getBytes(StandardCharsets.UTF_8));
 		}
 
-		String get(String location) {
+		String get(final String location) {
 			byte[] content = this.contents.get(location);
 			return (content != null) ? new String(content, StandardCharsets.UTF_8) : null;
 		}
 
 		/**
-		 * A file whose stream stops after {@code pauseAt} bytes until the returned latch is released, so the file stays
-		 * being processed meanwhile.
+		 * A file whose stream stops after {@code pauseAt} bytes until the returned latch
+		 * is released, so the file stays being processed meanwhile.
 		 */
-		CountDownLatch putPausing(String location, String content, int pauseAt) {
+		CountDownLatch putPausing(final String location, final String content, final int pauseAt) {
 			CountDownLatch resume = new CountDownLatch(1);
 			byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
 			this.pausing.put(location, () -> new InputStream() {
@@ -486,7 +504,7 @@ class FileIngestionIntegrationTests {
 				}
 
 				@Override
-				public int read(byte[] buffer, int offset, int length) {
+				public int read(final byte[] buffer, final int offset, final int length) {
 					if (this.position == pauseAt) {
 						try {
 							resume.await();
@@ -511,7 +529,7 @@ class FileIngestionIntegrationTests {
 		}
 
 		@Override
-		public InputStream open(S3Location location) {
+		public InputStream open(final S3Location location) {
 			Supplier<InputStream> pausingStream = this.pausing.get(location.toString());
 			if (pausingStream != null) {
 				return pausingStream.get();
@@ -524,7 +542,8 @@ class FileIngestionIntegrationTests {
 		}
 
 		@Override
-		public void write(S3Location location, byte[] content, String contentType, Map<String, String> metadata) {
+		public void write(final S3Location location, final byte[] content, final String contentType,
+				final Map<String, String> metadata) {
 			this.contents.put(location.toString(), content);
 		}
 

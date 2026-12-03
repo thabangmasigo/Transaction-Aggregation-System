@@ -6,6 +6,7 @@ import java.util.List;
 
 /**
  * A file as announced by its file event, about to be recorded.
+ *
  * @param event the file event as received, as JSON
  * @param errors why it's rejected, if it is
  */

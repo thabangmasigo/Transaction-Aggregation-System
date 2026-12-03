@@ -17,9 +17,8 @@ class AggregationRepositoryTests {
 	void callerValuesAreBoundNeverConcatenated() {
 		String hostile = "x' OR '1'='1";
 		AggregationQuery query = new AggregationQuery(hostile, FROM, FROM.plusDays(1),
-				List.of(Dimension.MONTH, Dimension.CURRENCY),
-				new AggregationQuery.Filters(List.of(hostile), List.of(AccountType.CHEQUE), null, null, null,
-						List.of(hostile)),
+				List.of(Dimension.MONTH, Dimension.CURRENCY), new AggregationQuery.Filters(List.of(hostile),
+						List.of(AccountType.CHEQUE), null, null, null, List.of(hostile)),
 				ZoneId.of("Africa/Johannesburg"), 0, 10);
 
 		AggregationRepository.Statement statement = AggregationRepository.statement(query);

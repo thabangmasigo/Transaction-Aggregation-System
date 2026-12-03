@@ -20,18 +20,21 @@ import org.springframework.stereotype.Component;
 
 /**
  * <ul>
- * <li>{@code files_processed_total{state}}: files reaching a state: {@code queued} when received, then one of
- * {@code completed}, {@code rejected}, {@code failed} or {@code cancelled}; plus {@code skipped} for file events of
- * files already known.</li>
- * <li>{@code file_records_total{outcome}}: records of files by outcome: {@code created}, {@code duplicate}, or
- * {@code bad} (in the file's bad-transactions file).</li>
+ * <li>{@code files_processed_total{state}}: files reaching a state: {@code queued} when
+ * received, then one of {@code completed}, {@code rejected}, {@code failed} or
+ * {@code cancelled}; plus {@code skipped} for file events of files already known.</li>
+ * <li>{@code file_records_total{outcome}}: records of files by outcome: {@code created},
+ * {@code duplicate}, or {@code bad} (in the file's bad-transactions file).</li>
  * <li>{@code files_queued}, {@code files_processing}: files in each state now.</li>
- * <li>{@code files_queued_oldest_seconds}: how long the oldest queued file has waited to start.</li>
- * <li>{@code file_processing_progress_age_seconds}: time since the file being processed last made progress (a
- * checkpoint, or starting); growing means it's retrying or stuck.</li>
+ * <li>{@code files_queued_oldest_seconds}: how long the oldest queued file has waited to
+ * start.</li>
+ * <li>{@code file_processing_progress_age_seconds}: time since the file being processed
+ * last made progress (a checkpoint, or starting); growing means it's retrying or
+ * stuck.</li>
  * </ul>
- * The gauges come from the database, refreshed every few seconds rather than on every scrape. Records sent again after
- * a restart are counted again (as duplicates), so {@code file_records_total} measures work done, not file contents.
+ * The gauges come from the database, refreshed every few seconds rather than on every
+ * scrape. Records sent again after a restart are counted again (as duplicates), so
+ * {@code file_records_total} measures work done, not file contents.
  */
 @Component
 class FileMetrics {
@@ -53,7 +56,7 @@ class FileMetrics {
 	private final AtomicReference<FileRepository.Backlog> backlog = new AtomicReference<>(
 			new FileRepository.Backlog(0, 0, null, null));
 
-	FileMetrics(MeterRegistry registry, ObjectProvider<FileRepository> repository) {
+	FileMetrics(final MeterRegistry registry, final ObjectProvider<FileRepository> repository) {
 		this.repository = repository;
 		for (FileState state : FileState.values()) {
 			if (state == FileState.QUEUED || state.isFinal()) {
@@ -64,34 +67,38 @@ class FileMetrics {
 		this.created = records(registry, "created");
 		this.duplicate = records(registry, "duplicate");
 		this.bad = records(registry, "bad");
-		gauge(registry, "files.queued", "Files waiting for the file before them to finish", null, FileRepository.Backlog::queued);
+		gauge(registry, "files.queued", "Files waiting for the file before them to finish", null,
+				FileRepository.Backlog::queued);
 		gauge(registry, "files.processing", "Files being processed", null, FileRepository.Backlog::processing);
 		gauge(registry, "files.queued.oldest", "How long the oldest queued file has waited to start", "seconds",
-				b -> age(b.oldestQueued()));
+				(b) -> age(b.oldestQueued()));
 		gauge(registry, "file.processing.progress.age", "Time since the file being processed last made progress",
-				"seconds", b -> age(b.lastProgress()));
+				"seconds", (b) -> age(b.lastProgress()));
 	}
 
-	private static Counter filesCounter(MeterRegistry registry, String state) {
-		return Counter.builder("files.processed").description("Files reaching a state").tag("state", state).register(registry);
+	private static Counter filesCounter(final MeterRegistry registry, final String state) {
+		return Counter.builder("files.processed")
+			.description("Files reaching a state")
+			.tag("state", state)
+			.register(registry);
 	}
 
-	private static Counter records(MeterRegistry registry, String outcome) {
+	private static Counter records(final MeterRegistry registry, final String outcome) {
 		return Counter.builder("file.records")
 			.description("Records of input files sent to the API, by outcome")
 			.tag("outcome", outcome)
 			.register(registry);
 	}
 
-	private void gauge(MeterRegistry registry, String name, String description, String unit,
-			ToDoubleFunction<FileRepository.Backlog> value) {
-		Gauge.builder(name, this.backlog, b -> value.applyAsDouble(b.get()))
+	private void gauge(final MeterRegistry registry, final String name, final String description, final String unit,
+			final ToDoubleFunction<FileRepository.Backlog> value) {
+		Gauge.builder(name, this.backlog, (b) -> value.applyAsDouble(b.get()))
 			.description(description)
 			.baseUnit(unit)
 			.register(registry);
 	}
 
-	private static double age(Instant since) {
+	private static double age(final Instant since) {
 		return (since != null) ? Duration.between(since, Instant.now()).toSeconds() : 0;
 	}
 
@@ -105,7 +112,7 @@ class FileMetrics {
 		}
 	}
 
-	void file(FileState state) {
+	void file(final FileState state) {
 		Counter counter = this.files.get(state);
 		if (counter != null) {
 			counter.increment();
@@ -116,7 +123,7 @@ class FileMetrics {
 		this.skipped.increment();
 	}
 
-	void records(long created, long duplicate, long bad) {
+	void records(final long created, final long duplicate, final long bad) {
 		this.created.increment(created);
 		this.duplicate.increment(duplicate);
 		this.bad.increment(bad);

@@ -17,8 +17,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * File outcome events waiting to go to Kafka. They're added in the same database transaction as the state change they
- * announce, then relayed in order; an event whose send fails stays pending and is sent on a later run.
+ * File outcome events waiting to go to Kafka. They're added in the same database
+ * transaction as the state change they announce, then relayed in order; an event whose
+ * send fails stays pending and is sent on a later run.
  */
 @Component
 class Outbox {
@@ -37,8 +38,8 @@ class Outbox {
 
 	private final String topic;
 
-	Outbox(JdbcClient jdbc, JsonMapper jsonMapper, KafkaTemplate<String, String> kafkaTemplate,
-			WorkerProperties properties) {
+	Outbox(final JdbcClient jdbc, final JsonMapper jsonMapper, final KafkaTemplate<String, String> kafkaTemplate,
+			final WorkerProperties properties) {
 		this.jdbc = jdbc;
 		this.jsonMapper = jsonMapper;
 		this.kafkaTemplate = kafkaTemplate;
@@ -46,7 +47,7 @@ class Outbox {
 	}
 
 	/** Must be called inside the transaction that makes the change. */
-	void add(FileOutcome outcome) {
+	void add(final FileOutcome outcome) {
 		this.jdbc.sql("INSERT INTO outbox (message_key, payload) VALUES (:key, CAST(:payload AS jsonb))")
 			.param("key", outcome.fileId())
 			.param("payload", this.jsonMapper.writeValueAsString(outcome))
@@ -55,8 +56,8 @@ class Outbox {
 
 	@Scheduled(fixedDelayString = "${transaction-aggregator.files.outbox-relay-interval}")
 	void relay() {
-		List<Pending> pending = this.jdbc
-			.sql("SELECT id, message_key, payload::text AS payload FROM outbox WHERE published_at IS NULL ORDER BY id LIMIT :n")
+		List<Pending> pending = this.jdbc.sql(
+				"SELECT id, message_key, payload::text AS payload FROM outbox WHERE published_at IS NULL ORDER BY id LIMIT :n")
 			.param("n", BATCH)
 			.query((rs, row) -> new Pending(rs.getLong("id"), rs.getString("message_key"), rs.getString("payload")))
 			.list();
@@ -71,7 +72,8 @@ class Outbox {
 			}
 			catch (Exception ex) {
 				// Stop here so events stay in order; tried again on the next run.
-				logger.warn("Couldn't send outcome event {} for file {}: {}", message.id(), message.key(), ex.getMessage());
+				logger.warn("Couldn't send outcome event {} for file {}: {}", message.id(), message.key(),
+						ex.getMessage());
 				return;
 			}
 			this.jdbc.sql("UPDATE outbox SET published_at = :now WHERE id = :id")

@@ -16,9 +16,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Aggregates of one customer's transactions over {@code [from, to)}. This is a read, but it's a POST so that the
- * customer id and account numbers are in the body instead of the URL. All validation is declared on
- * {@link AggregationRequest}; an invalid request gets a 400 problem detail listing every error.
+ * Aggregates of one customer's transactions over {@code [from, to)}. This is a read, but
+ * it's a POST so that the customer id and account numbers are in the body instead of the
+ * URL. All validation is declared on {@link AggregationRequest}; an invalid request gets
+ * a 400 problem detail listing every error.
  */
 @RestController
 @AllArgsConstructor
@@ -30,7 +31,7 @@ class TransactionAggregationController {
 	private final AggregationProperties properties;
 
 	@PostMapping("/query")
-	ResponseEntity<AggregationResponse> aggregate(@Valid @RequestBody AggregationRequest request) {
+	ResponseEntity<AggregationResponse> aggregate(@Valid @RequestBody final AggregationRequest request) {
 		AggregationQuery query = new AggregationQuery(request.customerId(), request.from(), request.to(),
 				AggregationQuery.withCurrency(request.groupBy()),
 				(request.filters() != null) ? request.filters() : AggregationQuery.Filters.none(),

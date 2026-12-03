@@ -20,11 +20,12 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Consumes transaction events a poll at a time, transforms them and sends them to the API in batches. Each event ends
- * up stored by the API or on the bad-transactions topic; offsets are committed only after that, so nothing is
- * silently lost. Any other failure (API down, a 5xx, Kafka unavailable) throws, and the whole poll is retried with
- * backoff (see {@link KafkaConfiguration}). Retrying is safe because the API stores idempotently: events stored by
- * the first attempt come back as {@code DUPLICATE}.
+ * Consumes transaction events a poll at a time, transforms them and sends them to the API
+ * in batches. Each event ends up stored by the API or on the bad-transactions topic;
+ * offsets are committed only after that, so nothing is silently lost. Any other failure
+ * (API down, a 5xx, Kafka unavailable) throws, and the whole poll is retried with backoff
+ * (see {@link KafkaConfiguration}). Retrying is safe because the API stores idempotently:
+ * events stored by the first attempt come back as {@code DUPLICATE}.
  * <p>
  * Logs carry counts and Kafka coordinates only, never transaction content.
  */
@@ -43,8 +44,9 @@ class TransactionEventListener {
 
 	private final int batchSize;
 
-	TransactionEventListener(SourceTransactionMapper mapper, AggregationApiClient api,
-			BadTransactionPublisher badTransactions, WorkerMetrics metrics, WorkerProperties properties) {
+	TransactionEventListener(final SourceTransactionMapper mapper, final AggregationApiClient api,
+			final BadTransactionPublisher badTransactions, final WorkerMetrics metrics,
+			final WorkerProperties properties) {
 		this.mapper = mapper;
 		this.api = api;
 		this.badTransactions = badTransactions;
@@ -53,7 +55,7 @@ class TransactionEventListener {
 	}
 
 	@KafkaListener(topics = "${transaction-aggregator.topics.transaction-events.name}", batch = "true")
-	void onTransactionEvents(List<ConsumerRecord<String, String>> events) {
+	void onTransactionEvents(final List<ConsumerRecord<String, String>> events) {
 		List<CompletableFuture<?>> published = new ArrayList<>();
 		List<ConsumerRecord<String, String>> readable = new ArrayList<>();
 		List<CanonicalTransaction> transactions = new ArrayList<>();
@@ -72,16 +74,19 @@ class TransactionEventListener {
 			int end = Math.min(start + this.batchSize, transactions.size());
 			send(readable.subList(start, end), transactions.subList(start, end), published, tally);
 		}
-		// Offsets are committed when this method returns, so every bad transaction must be on its topic first.
+		// Offsets are committed when this method returns, so every bad transaction must
+		// be on its topic first.
 		CompletableFuture.allOf(published.toArray(CompletableFuture[]::new)).join();
-		logger.info("Processed {} transaction events: {} stored, {} duplicate, {} unreadable, {} invalid, "
-				+ "{} conflict, {} rejected", tally.events, tally.created, tally.duplicate, tally.unreadable,
-				tally.invalid, tally.conflict, tally.rejected);
+		logger.info(
+				"Processed {} transaction events: {} stored, {} duplicate, {} unreadable, {} invalid, "
+						+ "{} conflict, {} rejected",
+				tally.events, tally.created, tally.duplicate, tally.unreadable, tally.invalid, tally.conflict,
+				tally.rejected);
 		this.metrics.processed(tally.counts());
 	}
 
-	private void send(List<ConsumerRecord<String, String>> events, List<CanonicalTransaction> transactions,
-			List<CompletableFuture<?>> published, Tally tally) {
+	private void send(final List<ConsumerRecord<String, String>> events, final List<CanonicalTransaction> transactions,
+			final List<CompletableFuture<?>> published, final Tally tally) {
 		List<BatchIngestion.Result> results;
 		try {
 			results = this.api.ingest(transactions);
@@ -135,7 +140,7 @@ class TransactionEventListener {
 
 		int rejected;
 
-		Tally(int events, int unreadable) {
+		Tally(final int events, final int unreadable) {
 			this.events = events;
 			this.unreadable = unreadable;
 		}

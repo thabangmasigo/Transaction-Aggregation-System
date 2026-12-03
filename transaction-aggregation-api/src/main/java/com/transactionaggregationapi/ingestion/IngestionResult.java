@@ -6,13 +6,19 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * The outcome for one transaction in a batch.
- * @param index position of the transaction in the request, so results can be matched even without a valid id
+ *
+ * @param index position of the transaction in the request, so results can be matched even
+ * without a valid id
  * @param transactionId the id as sent, or {@code null} if it was missing or not a string
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record IngestionResult(int index, String transactionId, Status status, Outcome outcome, List<String> errors) {
 
-	public enum Status { SUCCESS, FAILURE }
+	public enum Status {
+
+		SUCCESS, FAILURE
+
+	}
 
 	public enum Outcome {
 
@@ -27,13 +33,14 @@ public record IngestionResult(int index, String transactionId, Status status, Ou
 
 		private final Status status;
 
-		Outcome(Status status) {
+		Outcome(final Status status) {
 			this.status = status;
 		}
 
 	}
 
-	static IngestionResult of(int index, String transactionId, Outcome outcome, List<String> errors) {
+	static IngestionResult of(final int index, final String transactionId, final Outcome outcome,
+			final List<String> errors) {
 		return new IngestionResult(index, transactionId, outcome.status, outcome, errors);
 	}
 
