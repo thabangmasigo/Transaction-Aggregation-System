@@ -190,3 +190,56 @@ tests:
       - eval_time: 8m
         alertname: IngestionRetrying
         exp_alerts: []
+
+  - name: a failed file alerts
+    interval: 1m
+    input_series:
+      - series: 'files_processed_total{state="failed"}'
+        values: "0 0 1 1 1"
+      - series: 'files_processed_total{state="completed"}'
+        values: "0 1 2 3 4"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: FileFailed
+        exp_alerts:
+          - exp_labels: { severity: warning, state: failed }
+            exp_annotations:
+              summary: "1 input file(s) failed in the last 15 minutes"
+              description: >-
+                Their records were not (all) ingested. file_ingestion.files (and the file's event on
+                transaction-file-outcomes) has its errors (rejected: the file event was invalid; failed: the file is
+                missing, unreadable, or processing kept failing).
+
+  - name: stalled processing and a long queue alert
+    interval: 1m
+    input_series:
+      - series: "file_processing_progress_age_seconds"
+        values: "0 60 120 180 240 300 360 420 480 540 600 660 720 780 840 900 960 1020"
+      - series: "files_queued_oldest_seconds"
+        values: "0+300x30" # a file queued since the start
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: FileProcessingStalled
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: FileProcessingStalled
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The file being processed hasn't progressed for 17m 0s"
+              description: >-
+                Processing is retrying (S3 or the API unavailable) or stuck. The file's row in file_ingestion.files has
+                the last error and attempts; every queued file waits behind it.
+      - eval_time: 15m
+        alertname: FilesQueuedTooLong
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: FilesQueuedTooLong
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "A file has been queued for 2h 5m 0s"
+              description: >-
+                Files are processed one at a time. A large file, or a slow or unavailable API, holds up the ones behind
+                it.
+

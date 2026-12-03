@@ -6,15 +6,17 @@ A proof of concept for a transaction aggregation system
 | Service | Port | Role |
 |---|---|---|
 | `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
-| `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Worker: consumes transaction events from Kafka, transforms them and sends them to the API for storage |
-| `postgres` | 5432 | Transaction storage (accessed only through the API) |
+| `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Ingests transactions into the API from two sources: transaction events on Kafka, and files in S3 announced by file events. Tracks files in its own `file_ingestion` schema |
+| `postgres` | 5432 | Transaction storage (schema `public`, only the API) and file tracking (schema `file_ingestion`, only the worker) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
+| `s3` | 9000 (host), 9090 (in-network) | S3-compatible store for local runs (Adobe S3Mock): input and bad-transactions files |
 
-Both services are Spring Boot 4.1 on Java 25.
+The services are Spring Boot 4.1 on Java 25.
 
 Test data: `transaction-generator/` generates synthetic transactions to a file, see its [README](transaction-generator/README.md).
-To run a file through the whole pipeline, publish it to Kafka with the temporary
-`transaction-generator/publish_to_kafka.py` (see [Ingestion worker](#ingestion-worker)).
+To run a file through the pipeline, submit it as a file with the temporary `transaction-generator/submit_file.py`, or
+publish its records as transaction events with `transaction-generator/publish_to_kafka.py` (see
+[Ingestion worker](#ingestion-worker)).
 
 ## Running
 
@@ -95,9 +97,21 @@ shows how.
 
 ## Ingestion worker
 
-The worker consumes source transaction events from `transaction-events`, transforms them to the canonical format and
-sends them to `POST /api/v1/transactions/batch`, one Kafka poll at a time (up to 500 events, `KAFKA_MAX_POLL_RECORDS`;
-split into API batches of `AGGREGATION_API_BATCH_SIZE`).
+The worker transforms source transactions to the canonical format and sends them to
+`POST /api/v1/transactions/batch`, from two sources with their own contracts:
+
+| | Transaction events | Files |
+|---|---|---|
+| Input | One event per transaction on `transaction-events` | A file event on `transaction-files` pointing at a file in S3 |
+| What can't be stored | An event on `bad-transactions` | A row in the file's **bad-transactions file**, written to S3 |
+| Feedback | None; the sender assumes success | A **file outcome event** on `transaction-file-outcomes` |
+
+Both use the same transform; the API is the single judge of a valid transaction.
+
+### Transaction events
+
+The worker consumes `transaction-events` one Kafka poll at a time (up to 500 events, `KAFKA_MAX_POLL_RECORDS`; split
+into API batches of `AGGREGATION_API_BATCH_SIZE`).
 
 - **Events** are JSON objects with the source's snake_case fields (`transaction_id`, `amount`, ...), keyed by
   `customer_id`. The transform renames fields, trims text and treats blank as missing. It doesn't validate: the API
@@ -110,9 +124,78 @@ split into API batches of `AGGREGATION_API_BATCH_SIZE`).
   once, so after a retry a bad transaction can appear twice; the source offset identifies repeats.
 - Logs carry counts and Kafka coordinates only, never transaction content.
 
+### Files
+
+A file event on `transaction-files`, keyed by file id, announces a file to ingest:
+
+```json
+{
+  "fileId": "8f0c3a8e-6c41-4c55-9d1b-2f4f5f7f1c10",
+  "location": "s3://transaction-files/incoming/2026-10-01/transactions.csv",
+  "fileName": "transactions.csv",
+  "sourceSystem": "CORE_BANKING",
+  "businessDate": "2026-10-01",
+  "format": "CSV",
+  "expectedRecordCount": 33119
+}
+```
+
+Only `fileId` and `location` are required; `format` (`CSV` with a header row, or `JSONL`) defaults from the file name.
+Records have the same snake_case fields as transaction events. The file id follows the file everywhere.
+
+The worker records the event in its database (schema `file_ingestion`) and acknowledges it straight away. Files are
+then processed **one at a time, oldest first**: the file is streamed from S3 (constant memory, any size), each record
+transformed and sent to the API in batches of `AGGREGATION_API_BATCH_SIZE`. Records the API doesn't store, or that
+can't be read at all, are saved with the batch. When the whole file is done, they're written to its
+**bad-transactions file** next to the input: `s3://<bucket>/bad-transactions/<file id>/<name>.bad.<csv|jsonl>`
+(`BAD_FILES_BUCKET`, `BAD_FILES_PREFIX`). It's in the input's format and column order so it can be fixed and
+resubmitted: CSV gains `bad_record_number`, `bad_reason` and `bad_errors`; JSON Lines lines are
+`{"record_number": 3, "reason": "INVALID", "errors": [...], "record": {...}}`. No file is written when nothing failed.
+
+| State | Meaning |
+|---|---|
+| `QUEUED` | Waiting for the file before it to finish |
+| `PROCESSING` | Being read and sent to the API |
+| `COMPLETED` | Every record sent; `bad_records` and `bad_file` say what couldn't be stored and where it is |
+| `REJECTED` | The file event was invalid (`errors` says why); the file wasn't read |
+| `FAILED` | The file is missing, forbidden or unreadable, or processing kept failing |
+| `CANCELLED` | Cancelled on request |
+
+- **Progress and recovery.** Each batch's outcome (its failed records and the checkpoint after it) is saved in one
+  transaction. After a crash or restart the file in progress resumes after its last checkpoint; a batch sent again is
+  harmless, since the API stores idempotently and a record's first failure is kept. On a clean shutdown processing
+  stops before the next record. The database knows nothing about Kafka; where a file event sat is only logged.
+- **Retries.** If S3 or the API is unavailable the file is tried again from its checkpoint, 5 s doubling to 5 minutes;
+  after 10 attempts without progress (`FILES_MAX_ATTEMPTS`) it's `FAILED`. The row shows `attempts`, `last_error` and
+  `next_attempt_at` meanwhile.
+- **Resubmitting.** A file event for a known file id is ignored, unless that file ended `REJECTED`, `FAILED` or
+  `CANCELLED`: then it's queued again.
+- **Cancelling.** `{"fileId": "...", "action": "CANCEL"}` on `transaction-files` cancels a queued file at once, and
+  stops a file being processed at its next checkpoint. Records already sent stay stored; no bad-transactions file is
+  written.
+- **Outcome events.** When a file reaches a final state, an event with its outcome and counts (`recordsRead`,
+  `recordsCreated`, `recordsDuplicate`, `badRecords`, `badFile`, `errors`) goes to `transaction-file-outcomes`, keyed
+  by file id. It's written in the same database transaction as the final state (an outbox) and relayed to Kafka
+  afterwards, so it's never lost or sent for a change that didn't happen.
+
+```sh
+docker compose exec postgres psql -U transactions -d transactions -c \
+  "select file_id, state, checkpoint_record, records_read, bad_records, bad_file from file_ingestion.files order by received_at"
+```
+
+One worker instance processes files: a second would resume the same file. (The database still keeps two instances
+from processing two files at once.)
+
+To submit a generated file locally (uploads to the S3 emulator, sends the file event, follows its progress in the
+database and downloads the bad-transactions file next to the input):
+
+```sh
+python3 transaction-generator/submit_file.py transaction-generator/output/transactions_2026-10-01_2026-10-31.csv --wait
+```
+
 ### Topics
 
-This system owns both topics, and the worker defines them (`TopicConfiguration`, settings under
+This system owns its topics, and the worker defines them (`TopicConfiguration`, settings under
 `transaction-aggregator.topics` in its `application.yml`). On startup, before consuming, it creates a missing topic,
 adds partitions when the definition has more, and updates changed settings such as retention. It refuses to start if
 it can't. The broker's auto-creation is off, so no other client can create a topic by accident.
@@ -121,6 +204,8 @@ it can't. The broker's auto-creation is off, so no other client can create a top
 |---|---|---|---|
 | `transaction-events` | 6 | 7 days (replay window) | `TOPIC_TRANSACTION_EVENTS_` |
 | `bad-transactions` | 3 | 30 days (investigate and replay) | `TOPIC_BAD_TRANSACTIONS_` |
+| `transaction-files` | 3 | 30 days | `TOPIC_FILE_EVENTS_` |
+| `transaction-file-outcomes` | 3 | Compacted: the latest outcome of every file | `TOPIC_FILE_OUTCOMES_` |
 
 Each topic takes `_PARTITIONS`, `_REPLICAS`, `_MIN_ISR` and `_RETENTION` (e.g. `TOPIC_BAD_TRANSACTIONS_RETENTION=90d`).
 Replicas and min in-sync replicas default to 1 for the single local broker; production needs at least 3 and 2.
@@ -128,8 +213,8 @@ Partitions can only grow: a topic with more partitions than its definition is le
 partitions moves keys to other partitions, so a customer's in-flight events may briefly be consumed out of order.
 The replication factor of an existing topic is never changed.
 
-Publishing a generated file (temporary stand-in for the source systems; standard library only, it pipes into the
-Kafka container's console producer):
+Publishing a generated file's records as transaction events (temporary stand-in for the source systems; standard
+library only, it pipes into the Kafka container's console producer):
 
 ```sh
 docker compose up -d --build

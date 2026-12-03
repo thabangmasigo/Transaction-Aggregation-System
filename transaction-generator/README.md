@@ -16,6 +16,10 @@ Output goes to `output/` (git-ignored). The same `--seed` and options always giv
 the `transaction-events` topic of the docker compose Kafka, one JSON event per record keyed by `customer_id`. See
 the [root README](../README.md#ingestion-worker).
 
+`submit_file.py` (temporary, until real file events exist) uploads a generated file to the local S3 emulator and
+sends its file event, so the worker ingests it as a file instead; `--wait` follows it to completion and fetches its
+bad-transactions file. See the [root README](../README.md#files).
+
 ## Volumes
 
 Defaults follow `The Journey/MVP Assumptions.md`:

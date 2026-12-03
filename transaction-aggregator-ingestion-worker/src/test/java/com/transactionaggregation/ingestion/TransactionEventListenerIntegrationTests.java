@@ -30,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
@@ -43,6 +44,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 
+@Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = { "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
 		"transaction-aggregator.aggregation-api.batch-size=2",
 		"transaction-aggregator.topics.transaction-events.partitions=4",
@@ -114,7 +116,7 @@ class TransactionEventListenerIntegrationTests {
 	void isHealthyWhenKafkaIsReachableAndTheListenerRuns() {
 		org.springframework.boot.health.contributor.Health health = this.kafka.health(true);
 		assertThat(health.getStatus()).isEqualTo(org.springframework.boot.health.contributor.Status.UP);
-		assertThat(health.getDetails()).containsEntry("brokers", 1).containsEntry("listeners", 1);
+		assertThat(health.getDetails()).containsEntry("brokers", 1).containsEntry("listeners", 2); // transaction events and file events
 	}
 
 	@Test

@@ -39,7 +39,7 @@ class AggregationApiClientTests {
 		this.server = MockRestServiceServer.bindTo(builder).build();
 		WorkerProperties properties = new WorkerProperties(
 				new WorkerProperties.AggregationApi(URI.create("http://api.test"), 500),
-				new WorkerProperties.Topics(topic("events"), topic("bad")));
+				new WorkerProperties.Topics(topic("events"), topic("bad"), topic("files"), topic("outcomes")));
 		this.client = new AggregationApiClient(builder, JsonMapper.builder().build(), properties);
 	}
 

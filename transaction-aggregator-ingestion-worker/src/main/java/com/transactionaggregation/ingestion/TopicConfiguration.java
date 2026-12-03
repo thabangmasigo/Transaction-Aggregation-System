@@ -24,18 +24,29 @@ class TopicConfiguration {
 
 	@Bean
 	KafkaAdmin.NewTopics ownedTopics(WorkerProperties properties) {
-		return new KafkaAdmin.NewTopics(topic(properties.topics().transactionEvents()),
-				topic(properties.topics().badTransactions()));
+		WorkerProperties.Topics topics = properties.topics();
+		return new KafkaAdmin.NewTopics(topic(topics.transactionEvents()), topic(topics.badTransactions()),
+				topic(topics.fileEvents()), compacted(topics.fileOutcomes()));
 	}
 
 	private static NewTopic topic(WorkerProperties.Topic topic) {
+		return builder(topic).config(TopicConfig.RETENTION_MS_CONFIG, Long.toString(topic.retention().toMillis()))
+			.config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_DELETE)
+			.build();
+	}
+
+	/** Keeps the latest event per key; {@code retention} is how long a deleted key's tombstone stays. */
+	private static NewTopic compacted(WorkerProperties.Topic topic) {
+		return builder(topic).config(TopicConfig.DELETE_RETENTION_MS_CONFIG, Long.toString(topic.retention().toMillis()))
+			.config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_COMPACT)
+			.build();
+	}
+
+	private static TopicBuilder builder(WorkerProperties.Topic topic) {
 		return TopicBuilder.name(topic.name())
 			.partitions(topic.partitions())
 			.replicas(topic.replicas())
-			.config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, Integer.toString(topic.minInSyncReplicas()))
-			.config(TopicConfig.RETENTION_MS_CONFIG, Long.toString(topic.retention().toMillis()))
-			.config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_DELETE)
-			.build();
+			.config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, Integer.toString(topic.minInSyncReplicas()));
 	}
 
 }

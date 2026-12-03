@@ -31,6 +31,8 @@ misleading matches.
 filter by their identifier ensuring noone reads updates they are not interested in. Should also think about if we want 
 to return updates in general so the source knows if events have been processed or not.
 7. Reader vs Writer instance
+8. review worker error handling: The worker retries a failed batch forever, even when the failure is caused by bad data 
+or a bug rather than an outage, so one bad batch can stall its partition indefinitely.
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
@@ -70,3 +72,31 @@ period. A platform team with its own topic provisioning (e.g. Terraform or a Git
 with the worker only verifying.
 6. Future: a replay path for fixed bad transactions, and reconciliation of source totals against stored totals
 (today done by hand against the generator's summary).
+
+File ingestion decisions:
+1. Files are ingested by the worker itself, not a separate service: a separate file processor needed to learn from
+Kafka offsets when the worker had processed a file's records, which tied its database to Kafka. In the worker, file
+records go straight to the API and each outcome is known at once. The worker has two contracts: transaction events
+(failures to the bad-transactions topic, no feedback, success assumed) and files (failures to the file's
+bad-transactions file, plus a file outcome event).
+2. A file is announced by a file event (fileId + s3 location + optional metadata) on transaction-files. It's streamed
+from S3, so file size is bounded by API throughput, not memory (addresses item 4 of the future things to address:
+files are read in parts).
+3. File metadata, state and progress live in the worker's own schema (file_ingestion). The database is agnostic of
+Kafka: no topics, partitions or offsets are stored (where a file event sat is logged). File events are acknowledged
+as soon as they're recorded; files are processed one at a time, oldest first (enforced by a unique index).
+4. Each API batch is a checkpoint: its failed records and the checkpoint after it are saved in one transaction. After
+a crash the file resumes after its last checkpoint, re-sending at most one batch, which is idempotent. Single worker
+instance assumed for files; more would need a lease on the file being processed.
+5. transaction-file-outcomes carries an event only when a file reaches a final state (COMPLETED, REJECTED, FAILED,
+CANCELLED), written through a transactional outbox so state change and event can't disagree.
+6. Cancelling is a file event with "action": "CANCEL"; a file being processed stops at its next checkpoint. Records
+already sent stay stored, and no bad-transactions file is written.
+7. The bad-transactions file uses the input's own format and columns, plus why each record failed, so it can be
+corrected and resubmitted as a new file (new file id). It's only written when something failed.
+8. Future: resubmitting a corrected bad file creates a new file with no link to the original; a field such as
+resubmissionOf would close the loop.
+9. Future: provenance (file id, record number) isn't stored with the transaction in the API's database yet, which the
+traceability requirement will need.
+10. Locally, S3 is Adobe S3Mock; the worker works against AWS S3 or any S3-compatible store via S3_ENDPOINT.
+

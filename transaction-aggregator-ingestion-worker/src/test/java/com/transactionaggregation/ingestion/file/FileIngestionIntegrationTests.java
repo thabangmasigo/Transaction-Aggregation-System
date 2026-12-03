@@ -1,0 +1,533 @@
+package com.transactionaggregation.ingestion.file;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
+
+import com.transactionaggregation.ingestion.TestcontainersConfiguration;
+import com.transactionaggregation.ingestion.api.AggregationApiClient;
+import com.transactionaggregation.ingestion.api.BatchIngestion;
+import com.transactionaggregation.ingestion.api.BatchRejectedException;
+import com.transactionaggregation.ingestion.api.CanonicalTransaction;
+import com.transactionaggregation.ingestion.file.storage.FileStore;
+import com.transactionaggregation.ingestion.file.storage.FileUnavailableException;
+import com.transactionaggregation.ingestion.file.storage.S3Location;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.client.ResourceAccessException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.BDDMockito.given;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = { "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
+		"transaction-aggregator.aggregation-api.batch-size=2", "transaction-aggregator.files.poll-interval=200ms",
+		"transaction-aggregator.files.outbox-relay-interval=200ms",
+		"transaction-aggregator.files.retry-initial-delay=100ms", "transaction-aggregator.files.max-attempts=3" })
+// No topics here and no auto-creation: the worker creates the topics it owns.
+@EmbeddedKafka(brokerProperties = "auto.create.topics.enable=false")
+class FileIngestionIntegrationTests {
+
+	private static final String HEADER = "transaction_id,customer_id,amount,currency\n";
+
+	@Autowired
+	private KafkaTemplate<String, String> kafkaTemplate;
+
+	@Autowired
+	private EmbeddedKafkaBroker broker;
+
+	@Autowired
+	private JsonMapper jsonMapper;
+
+	@Autowired
+	private FileRepository files;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Autowired
+	private InMemoryFileStore store;
+
+	@MockitoBean
+	private AggregationApiClient api;
+
+	/** Transaction ids the API has stored, as a real API would remember them. */
+	private final Set<String> stored = ConcurrentHashMap.newKeySet();
+
+	/** Every batch sent to the API. */
+	private final List<List<CanonicalTransaction>> sent = new CopyOnWriteArrayList<>();
+
+	private Consumer<String, String> outcomes;
+
+	private final Map<String, List<JsonNode>> received = new HashMap<>();
+
+	@BeforeEach
+	void setUp() {
+		this.jdbc.sql("DELETE FROM files").update();
+		this.jdbc.sql("DELETE FROM outbox").update();
+		this.store.reset();
+		apiStoresValidTransactions();
+		Map<String, Object> props = KafkaTestUtils.consumerProps(this.broker, "outcomes-" + UUID.randomUUID(), false);
+		props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+		this.outcomes = new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), new StringDeserializer())
+			.createConsumer();
+		this.outcomes.subscribe(List.of("transaction-file-outcomes"));
+	}
+
+	@AfterEach
+	void tearDown() {
+		this.outcomes.close();
+	}
+
+	@Test
+	void ingestsAFileAndWritesWhatCouldNotBeStoredToItsBadFile() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/incoming/october.csv", HEADER + """
+				t1,CUST1,10.00,ZAR
+				t2,CUST2,-5.00,ZAR
+				t3,CUST3
+				t4,CUST4,7.00,ZAR
+				t5,CUST5,1.00,ZAR
+				""");
+
+		submit(fileId, """
+				{"fileId": "%s", "location": "s3://transaction-files/incoming/october.csv",
+				 "sourceSystem": "CORE_BANKING", "expectedRecordCount": 5}""".formatted(fileId));
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		String badFile = "s3://transaction-files/bad-transactions/" + fileId + "/october.bad.csv";
+		assertThat(completed.recordsRead()).isEqualTo(5);
+		assertThat(completed.recordsCreated()).isEqualTo(3);
+		assertThat(completed.badRecords()).isEqualTo(2);
+		assertThat(completed.badFile()).isEqualTo(badFile);
+		assertThat(completed.errors()).isEmpty();
+		assertThat(this.store.get(badFile)).isEqualTo("""
+				transaction_id,customer_id,amount,currency,bad_record_number,bad_reason,bad_errors\r
+				t2,CUST2,-5.00,ZAR,2,INVALID,amount: must be greater than 0\r
+				t3,CUST3,,,3,UNREADABLE,"record has 2 fields, the header has 4"\r
+				""");
+		// Transformed like transaction events, in batches of the API's batch size.
+		assertThat(sentIds()).containsExactly("t1", "t2", "t4", "t5");
+		assertThat(this.sent).allSatisfy(batch -> assertThat(batch).hasSizeLessThanOrEqualTo(2));
+
+		JsonNode outcome = awaitOutcome(fileId);
+		assertThat(outcome.get("state").stringValue()).isEqualTo("COMPLETED");
+		assertThat(outcome.get("recordsRead").asLong()).isEqualTo(5);
+		assertThat(outcome.get("recordsCreated").asLong()).isEqualTo(3);
+		assertThat(outcome.get("badRecords").asLong()).isEqualTo(2);
+		assertThat(outcome.get("badFile").stringValue()).isEqualTo(badFile);
+	}
+
+	@Test
+	void acknowledgesFileEventsAtOnceAndProcessesOneFileAtATime() throws Exception {
+		String first = UUID.randomUUID().toString();
+		String second = UUID.randomUUID().toString();
+		String start = HEADER + "a1,CUST1,1.00,ZAR\n";
+		CountDownLatch resume = this.store.putPausing("s3://transaction-files/first.csv",
+				start + "a2,CUST2,2.00,ZAR\n", start.length());
+		this.store.put("s3://transaction-files/second.csv", HEADER + "b1,CUST3,3.00,ZAR\n");
+
+		submit(first, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/first.csv\"}".formatted(first));
+		submit(second, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/second.csv\"}".formatted(second));
+
+		awaitState(first, FileState.PROCESSING);
+		// Both file events are acknowledged although neither file is done, and the second waits for the first.
+		await().untilAsserted(() -> assertThat(committedFileEvents()).isGreaterThanOrEqualTo(2));
+		await().during(Duration.ofSeconds(1))
+			.atMost(Duration.ofSeconds(3))
+			.until(() -> this.files.find(second).orElseThrow().state() == FileState.QUEUED);
+
+		resume.countDown();
+		TrackedFile firstDone = awaitState(first, FileState.COMPLETED);
+		TrackedFile secondDone = awaitState(second, FileState.COMPLETED);
+		assertThat(secondDone.startedAt()).isAfterOrEqualTo(firstDone.finishedAt());
+		assertThat(sentIds()).containsExactly("a1", "a2", "b1");
+	}
+
+	@Test
+	void resumesAFileAfterItsLastCheckpoint() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/resume.csv", HEADER + """
+				t1,CUST1,-1.00,ZAR
+				t2,CUST2,2.00,ZAR
+				t3,CUST3,3.00,ZAR
+				t4,CUST4,-4.00,ZAR
+				t5,CUST5,5.00,ZAR
+				""");
+		// As a crash would leave it: records 1 and 2 sent, record 1's failure saved.
+		this.jdbc.sql("""
+				INSERT INTO files (file_id, state, location, file_name, format, event, received_at, started_at,
+				    updated_at, checkpoint_record, records_created)
+				VALUES (:id, 'PROCESSING', 's3://transaction-files/resume.csv', 'resume.csv', 'CSV', '{}', now(), now(),
+				    now(), 2, 1)
+				""").param("id", fileId).update();
+		this.jdbc.sql("""
+				INSERT INTO file_bad_records (file_id, record_number, reason, errors, payload)
+				VALUES (:id, 1, 'INVALID', '["amount: must be greater than 0"]',
+				    '{"transaction_id":"t1","customer_id":"CUST1","amount":"-1.00","currency":"ZAR"}')
+				""").param("id", fileId).update();
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(sentIds()).containsExactly("t3", "t4", "t5");
+		assertThat(completed.recordsRead()).isEqualTo(5);
+		assertThat(completed.recordsCreated()).isEqualTo(3);
+		assertThat(completed.badRecords()).isEqualTo(2);
+		assertThat(this.store.get(completed.badFile())).contains("t1,CUST1,-1.00,ZAR,1,INVALID")
+			.contains("t4,CUST4,-4.00,ZAR,4,INVALID");
+	}
+
+	@Test
+	void completesAFileThatWasReadCompletelyBeforeARestart() {
+		String fileId = UUID.randomUUID().toString();
+		// Read and sent before a restart; only its bad file was left. The input isn't read again.
+		this.jdbc.sql("""
+				INSERT INTO files (file_id, state, location, file_name, format, event, received_at, started_at,
+				    updated_at, checkpoint_record, records_created, records_read, columns)
+				VALUES (:id, 'PROCESSING', 's3://transaction-files/gone.jsonl', 'gone.jsonl', 'JSONL', '{}', now(),
+				    now(), now(), 2, 1, 2, '[]')
+				""").param("id", fileId).update();
+		this.jdbc.sql("""
+				INSERT INTO file_bad_records (file_id, record_number, reason, errors, payload)
+				VALUES (:id, 2, 'CONFLICT', '["transactionId: already stored with different content"]', '{"transaction_id": "x"}')
+				""").param("id", fileId).update();
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(this.store.get(completed.badFile())).isEqualTo("""
+				{"record_number":2,"reason":"CONFLICT","errors":["transactionId: already stored with different content"],"record":{"transaction_id":"x"}}
+				""");
+		assertThat(this.sent).isEmpty();
+	}
+
+	@Test
+	void retriesWhileTheApiIsUnavailable() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/flaky.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+		AtomicInteger calls = new AtomicInteger();
+		given(this.api.ingest(anyList())).willAnswer(invocation -> {
+			if (calls.incrementAndGet() <= 2) {
+				throw new ResourceAccessException("Connection refused");
+			}
+			return storeValid(invocation.getArgument(0));
+		});
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/flaky.csv\"}".formatted(fileId));
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(calls.get()).isEqualTo(3);
+		assertThat(completed.recordsCreated()).isEqualTo(1);
+		assertThat(completed.attempts()).isZero();
+	}
+
+	@Test
+	void failsAFileWhenProcessingKeepsFailing() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/broken.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+		given(this.api.ingest(anyList())).willThrow(new ResourceAccessException("Connection refused"));
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/broken.csv\"}".formatted(fileId));
+
+		TrackedFile failed = awaitState(fileId, FileState.FAILED);
+		assertThat(failed.errors()).singleElement()
+			.asString()
+			.isEqualTo("processing failed 3 times: ResourceAccessException: Connection refused");
+		assertThat(awaitOutcome(fileId).get("state").stringValue()).isEqualTo("FAILED");
+	}
+
+	@Test
+	void recordsABatchTheApiRejectsAsBadRecords() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/rejected.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+		given(this.api.ingest(anyList())).willThrow(new BatchRejectedException("API rejected the batch with 400: nope"));
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/rejected.csv\"}".formatted(fileId));
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(this.store.get(completed.badFile())).contains("t1,CUST1,1.00,ZAR,1,REJECTED,API rejected the batch with 400: nope");
+	}
+
+	@Test
+	void cancelsAFileBeingProcessedAtItsNextCheckpoint() {
+		String fileId = UUID.randomUUID().toString();
+		String start = HEADER + "t1,CUST1,1.00,ZAR\nt2,CUST2,2.00,ZAR\n";
+		CountDownLatch resume = this.store.putPausing("s3://transaction-files/long.csv",
+				start + "t3,CUST3,3.00,ZAR\nt4,CUST4,4.00,ZAR\nt5,CUST5,5.00,ZAR\nt6,CUST6,6.00,ZAR\n", start.length());
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/long.csv\"}".formatted(fileId));
+		// Records 1 and 2 are sent and checkpointed, then reading waits for more of the file.
+		await().atMost(Duration.ofSeconds(20))
+			.until(() -> this.files.find(fileId).map(TrackedFile::checkpointRecord).orElse(0L) == 2);
+
+		submit(fileId, "{\"fileId\": \"%s\", \"action\": \"CANCEL\"}".formatted(fileId));
+		await().until(() -> this.files.find(fileId).orElseThrow().cancelRequested());
+		resume.countDown();
+
+		TrackedFile cancelled = awaitState(fileId, FileState.CANCELLED);
+		assertThat(cancelled.checkpointRecord()).isEqualTo(4);
+		assertThat(sentIds()).containsExactly("t1", "t2", "t3", "t4");
+		assertThat(cancelled.badFile()).isNull();
+		assertThat(awaitOutcome(fileId).get("state").stringValue()).isEqualTo("CANCELLED");
+	}
+
+	@Test
+	void cancelsAQueuedFile() {
+		String first = UUID.randomUUID().toString();
+		String second = UUID.randomUUID().toString();
+		String start = HEADER + "a1,CUST1,1.00,ZAR\n";
+		CountDownLatch resume = this.store.putPausing("s3://transaction-files/a.csv", start + "a2,CUST2,2.00,ZAR\n",
+				start.length());
+		this.store.put("s3://transaction-files/b.csv", HEADER + "b1,CUST3,3.00,ZAR\n");
+		submit(first, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/a.csv\"}".formatted(first));
+		submit(second, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/b.csv\"}".formatted(second));
+		awaitState(first, FileState.PROCESSING);
+
+		submit(second, "{\"fileId\": \"%s\", \"action\": \"CANCEL\"}".formatted(second));
+		awaitState(second, FileState.CANCELLED);
+		resume.countDown();
+
+		awaitState(first, FileState.COMPLETED);
+		assertThat(sentIds()).doesNotContain("b1");
+		assertThat(awaitOutcome(second).get("state").stringValue()).isEqualTo("CANCELLED");
+	}
+
+	@Test
+	void ignoresAFileEventForAKnownFileButQueuesAFailedFileAgain() {
+		String fileId = UUID.randomUUID().toString();
+		String event = "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/late.csv\"}".formatted(fileId);
+
+		submit(fileId, event);
+		assertThat(awaitState(fileId, FileState.FAILED).errors())
+			.containsExactly("s3://transaction-files/late.csv doesn't exist");
+
+		this.store.put("s3://transaction-files/late.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+		submit(fileId, event);
+		awaitState(fileId, FileState.COMPLETED);
+		submit(fileId, event); // redelivered: ignored
+		await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(3)).until(() -> sentIds().size() == 1);
+	}
+
+	@Test
+	void rejectsAnInvalidFileEvent() {
+		String fileId = UUID.randomUUID().toString();
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"https://example.com/file.csv\"}".formatted(fileId));
+
+		TrackedFile rejected = awaitState(fileId, FileState.REJECTED);
+		assertThat(rejected.errors()).containsExactly("location: must be an s3://bucket/key location");
+		assertThat(rejected.finishedAt()).isNotNull();
+		assertThat(awaitOutcome(fileId).get("state").stringValue()).isEqualTo("REJECTED");
+	}
+
+	@Test
+	void sendsAnOutcomeEventOnlyForTheFinalState() {
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/once.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/once.csv\"}".formatted(fileId));
+		awaitState(fileId, FileState.COMPLETED);
+
+		await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+				assertThat(outcomesFor(fileId)).extracting(n -> n.get("state").stringValue()).containsExactly("COMPLETED"));
+	}
+
+	@Test
+	void keepsNoKafkaDetailsInTheDatabase() {
+		List<String> columns = this.jdbc.sql("""
+				SELECT table_name || '.' || column_name FROM information_schema.columns
+				WHERE table_schema = 'file_ingestion' AND table_name <> 'flyway_schema_history'
+				""").query(String.class).list();
+
+		assertThat(columns).isNotEmpty().noneMatch(c -> c.matches(".*(topic|partition|offset|kafka).*"));
+	}
+
+	private void apiStoresValidTransactions() {
+		this.stored.clear();
+		this.sent.clear();
+		given(this.api.ingest(anyList())).willAnswer(invocation -> storeValid(invocation.getArgument(0)));
+	}
+
+	/** Like the API: a negative amount is invalid, a transaction id seen before is a duplicate. */
+	private List<BatchIngestion.Result> storeValid(List<CanonicalTransaction> batch) {
+		this.sent.add(List.copyOf(batch));
+		return IntStream.range(0, batch.size()).mapToObj(i -> {
+			CanonicalTransaction transaction = batch.get(i);
+			if (transaction.amount().startsWith("-")) {
+				return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.FAILURE, "INVALID",
+						List.of("amount: must be greater than 0"));
+			}
+			String outcome = this.stored.add(transaction.transactionId()) ? "CREATED" : "DUPLICATE";
+			return new BatchIngestion.Result(i, transaction.transactionId(), BatchIngestion.Status.SUCCESS, outcome, List.of());
+		}).toList();
+	}
+
+	private List<String> sentIds() {
+		return this.sent.stream().flatMap(List::stream).map(CanonicalTransaction::transactionId).toList();
+	}
+
+	private void submit(String fileId, String event) {
+		this.kafkaTemplate.send("transaction-files", fileId, event).join();
+	}
+
+	private TrackedFile awaitState(String fileId, FileState state) {
+		await().atMost(Duration.ofSeconds(20))
+			.untilAsserted(() -> assertThat(this.files.find(fileId)).hasValueSatisfying(f -> assertThat(f.state()).isEqualTo(state)));
+		return this.files.find(fileId).orElseThrow();
+	}
+
+	private JsonNode awaitOutcome(String fileId) {
+		await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(outcomesFor(fileId)).isNotEmpty());
+		return outcomesFor(fileId).getLast();
+	}
+
+	/** All outcome events for the file read so far, after reading what has arrived. */
+	private List<JsonNode> outcomesFor(String fileId) {
+		for (ConsumerRecord<String, String> record : this.outcomes.poll(Duration.ofMillis(200))) {
+			this.received.computeIfAbsent(record.key(), key -> new ArrayList<>()).add(this.jsonMapper.readTree(record.value()));
+		}
+		return this.received.getOrDefault(fileId, List.of());
+	}
+
+	private long committedFileEvents() throws Exception {
+		try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
+			return admin.listConsumerGroupOffsets("transaction-aggregator-file-intake")
+				.partitionsToOffsetAndMetadata()
+				.get()
+				.values()
+				.stream()
+				.filter(java.util.Objects::nonNull)
+				.mapToLong(offset -> offset.offset())
+				.sum();
+		}
+	}
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class Files {
+
+		@Bean
+		@Primary
+		InMemoryFileStore inMemoryFileStore() {
+			return new InMemoryFileStore();
+		}
+
+	}
+
+	static class InMemoryFileStore implements FileStore {
+
+		private final Map<String, byte[]> contents = new ConcurrentHashMap<>();
+
+		private final Map<String, Supplier<InputStream>> pausing = new ConcurrentHashMap<>();
+
+		void reset() {
+			this.contents.clear();
+			this.pausing.clear();
+		}
+
+		void put(String location, String content) {
+			this.contents.put(location, content.getBytes(StandardCharsets.UTF_8));
+		}
+
+		String get(String location) {
+			byte[] content = this.contents.get(location);
+			return (content != null) ? new String(content, StandardCharsets.UTF_8) : null;
+		}
+
+		/**
+		 * A file whose stream stops after {@code pauseAt} bytes until the returned latch is released, so the file stays
+		 * being processed meanwhile.
+		 */
+		CountDownLatch putPausing(String location, String content, int pauseAt) {
+			CountDownLatch resume = new CountDownLatch(1);
+			byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+			this.pausing.put(location, () -> new InputStream() {
+
+				private int position;
+
+				@Override
+				public int read() {
+					byte[] one = new byte[1];
+					return (read(one, 0, 1) == -1) ? -1 : one[0] & 0xFF;
+				}
+
+				@Override
+				public int read(byte[] buffer, int offset, int length) {
+					if (this.position == pauseAt) {
+						try {
+							resume.await();
+						}
+						catch (InterruptedException ex) {
+							Thread.currentThread().interrupt();
+							return -1;
+						}
+					}
+					if (this.position >= bytes.length) {
+						return -1;
+					}
+					int end = (this.position < pauseAt) ? pauseAt : bytes.length;
+					int count = Math.min(length, end - this.position);
+					System.arraycopy(bytes, this.position, buffer, offset, count);
+					this.position += count;
+					return count;
+				}
+
+			});
+			return resume;
+		}
+
+		@Override
+		public InputStream open(S3Location location) {
+			Supplier<InputStream> pausingStream = this.pausing.get(location.toString());
+			if (pausingStream != null) {
+				return pausingStream.get();
+			}
+			byte[] content = this.contents.get(location.toString());
+			if (content == null) {
+				throw new FileUnavailableException(location + " doesn't exist", null);
+			}
+			return new ByteArrayInputStream(content);
+		}
+
+		@Override
+		public void write(S3Location location, byte[] content, String contentType, Map<String, String> metadata) {
+			this.contents.put(location.toString(), content);
+		}
+
+	}
+
+}

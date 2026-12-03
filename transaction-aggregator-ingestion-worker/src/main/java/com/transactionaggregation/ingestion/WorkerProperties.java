@@ -29,8 +29,12 @@ public record WorkerProperties(@Valid @NotNull AggregationApi aggregationApi, @V
 	 * line with this definition, see {@link TopicConfiguration}.
 	 * @param transactionEvents source transactions to ingest
 	 * @param badTransactions transactions that could not be stored, with the reason, for investigation and replay
+	 * @param fileEvents input files to ingest, and requests to cancel them
+	 * @param fileOutcomes the outcome of each file once it reaches a final state, keyed by file id; compacted, so it
+	 * also holds the latest outcome of every file ({@code retention} is then how long a deleted file's tombstone stays)
 	 */
-	public record Topics(@Valid @NotNull Topic transactionEvents, @Valid @NotNull Topic badTransactions) {
+	public record Topics(@Valid @NotNull Topic transactionEvents, @Valid @NotNull Topic badTransactions,
+			@Valid @NotNull Topic fileEvents, @Valid @NotNull Topic fileOutcomes) {
 
 	}
 

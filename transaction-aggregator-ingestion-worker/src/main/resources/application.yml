@@ -5,16 +5,37 @@ server:
 spring:
   application:
     name: transaction-aggregator-ingestion-worker
+  # File ingestion's tracking, in its own schema of the shared Postgres; only the worker uses it. Point DB_URL at a
+  # separate database in production. Transaction events don't need the database.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
+    username: ${DB_USERNAME:transactions}
+    password: ${DB_PASSWORD:transactions}
+    hikari:
+      schema: file_ingestion
+  flyway:
+    schemas: file_ingestion
+    default-schema: file_ingestion
+  task:
+    scheduling:
+      # Processing files, sending file outcome events and refreshing metrics run side by side.
+      pool:
+        size: 3
+      shutdown:
+        # On shutdown, file processing stops before the next record.
+        await-termination: true
+        await-termination-period: 30s
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
+      # Transaction events; file events have their own group (transaction-aggregator.files.consumer-group).
       group-id: ${KAFKA_CONSUMER_GROUP:transaction-aggregator-ingestion-worker}
       auto-offset-reset: earliest
       enable-auto-commit: false
       # One poll is sent to the API as one batch, so keep this at or below the batch size.
       max-poll-records: ${KAFKA_MAX_POLL_RECORDS:500}
     producer:
-      # Bad transactions must be durably written before the source offsets are committed.
+      # Bad transactions and file outcome events must be durably written before they count as sent.
       acks: all
     admin:
       # Don't start against topics that don't match their definition, and apply setting changes to existing topics.
@@ -26,10 +47,27 @@ spring:
       read-timeout: ${AGGREGATION_API_READ_TIMEOUT:30s}
 
 transaction-aggregator:
-  # Transformed transactions are sent to the API, which owns storage.
+  # Transformed transactions are sent to the API, which owns storage. For files, each batch is also a checkpoint.
   aggregation-api:
     base-url: ${AGGREGATION_API_BASE_URL:http://localhost:8080}
     batch-size: ${AGGREGATION_API_BATCH_SIZE:500}
+  files:
+    consumer-group: ${FILES_CONSUMER_GROUP:transaction-aggregator-file-intake}
+    poll-interval: ${FILES_POLL_INTERVAL:2s}
+    outbox-relay-interval: ${FILES_OUTBOX_RELAY_INTERVAL:1s}
+    # Attempts without progress (S3 or the API unavailable) before the file is failed: 5s doubling to 5m, ~30 minutes.
+    max-attempts: ${FILES_MAX_ATTEMPTS:10}
+    retry-initial-delay: ${FILES_RETRY_INITIAL_DELAY:5s}
+    retry-max-delay: ${FILES_RETRY_MAX_DELAY:5m}
+    bad-files:
+      # Empty: write next to the input file, in its bucket.
+      bucket: ${BAD_FILES_BUCKET:}
+      prefix: ${BAD_FILES_PREFIX:bad-transactions/}
+    s3:
+      region: ${AWS_REGION:af-south-1}
+      # Empty for AWS; set for an S3-compatible store (the local emulator is http://localhost:9000).
+      endpoint: ${S3_ENDPOINT:}
+      path-style-access: ${S3_PATH_STYLE_ACCESS:false}
   # Owned by this system: created and kept in line on startup (see TopicConfiguration). Replication defaults suit the
   # single local broker; production needs replicas >= 3 and min-in-sync-replicas 2.
   topics:
@@ -48,6 +86,20 @@ transaction-aggregator:
       min-in-sync-replicas: ${TOPIC_BAD_TRANSACTIONS_MIN_ISR:1}
       # Kept long enough to investigate, fix and replay.
       retention: ${TOPIC_BAD_TRANSACTIONS_RETENTION:30d}
+    file-events:
+      name: ${TOPIC_FILE_EVENTS:transaction-files}
+      partitions: ${TOPIC_FILE_EVENTS_PARTITIONS:3}
+      replicas: ${TOPIC_FILE_EVENTS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_FILE_EVENTS_MIN_ISR:1}
+      retention: ${TOPIC_FILE_EVENTS_RETENTION:30d}
+    # The outcome of each file once it reaches a final state (the database holds status and progress).
+    file-outcomes:
+      name: ${TOPIC_FILE_OUTCOMES:transaction-file-outcomes}
+      partitions: ${TOPIC_FILE_OUTCOMES_PARTITIONS:3}
+      replicas: ${TOPIC_FILE_OUTCOMES_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_FILE_OUTCOMES_MIN_ISR:1}
+      # Compacted: the latest outcome of every file is kept. This is how long a deleted file's tombstone stays.
+      retention: ${TOPIC_FILE_OUTCOMES_TOMBSTONE_RETENTION:1d}
 
 management:
   endpoints:
@@ -61,9 +113,10 @@ management:
       # Internal port only; components show which dependency is failing.
       show-components: always
       group:
-        # Not ready without Kafka; liveness stays independent so an unreachable broker doesn't cause restarts.
+        # Not ready without Kafka or the database; liveness stays independent so an unreachable dependency doesn't
+        # cause restarts.
         readiness:
-          include: readinessState,kafka
+          include: readinessState,kafka,db
   metrics:
     tags:
       application: ${spring.application.name}

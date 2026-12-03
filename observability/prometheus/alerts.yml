@@ -110,6 +110,42 @@ groups:
           summary: "{{ $value | humanize }} transactions conflict with stored ones"
           description: "A source resent an id or source reference with different content. Needs reconciliation; details on the bad-transactions topic."
 
+  - name: files
+    rules:
+      - alert: FileFailed
+        expr: sum by (state) (increase(files_processed_total{state=~"failed|rejected"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} input file(s) {{ $labels.state }} in the last 15 minutes"
+          description: >-
+            Their records were not (all) ingested. file_ingestion.files (and the file's event on
+            transaction-file-outcomes) has its errors (rejected: the file event was invalid; failed: the file is
+            missing, unreadable, or processing kept failing).
+
+      - alert: FileProcessingStalled
+        # 0 when no file is being processed.
+        expr: max(file_processing_progress_age_seconds) > 600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The file being processed hasn't progressed for {{ $value | humanizeDuration }}"
+          description: >-
+            Processing is retrying (S3 or the API unavailable) or stuck. The file's row in file_ingestion.files has
+            the last error and attempts; every queued file waits behind it.
+
+      - alert: FilesQueuedTooLong
+        expr: max(files_queued_oldest_seconds) > 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A file has been queued for {{ $value | humanizeDuration }}"
+          description: >-
+            Files are processed one at a time. A large file, or a slow or unavailable API, holds up the ones behind
+            it.
+
   - name: api
     rules:
       - alert: ApiErrorRateHigh
