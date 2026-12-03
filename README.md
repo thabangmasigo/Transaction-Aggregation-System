@@ -167,7 +167,8 @@ A file event on `transaction-files`, keyed by file id, announces a file to inges
 Only `fileId` and `location` are required; `format` (`CSV` with a header row, or `JSONL`) defaults from the file name.
 Records have the same snake_case fields as transaction events. The file id follows the file everywhere.
 
-The worker records the event in its database (schema `file_ingestion`) and acknowledges it straight away. Files are
+The worker records the event in its database (schema `file_ingestion`, through JPA) and acknowledges it straight
+away. Files are
 then processed **one at a time, oldest first**: the file is streamed from S3 (constant memory, any size), each record
 transformed and sent to the API in batches of `AGGREGATION_API_BATCH_SIZE`. Records the API doesn't store, or that
 can't be read at all, are saved with the batch. When the whole file is done, they're written to its
@@ -189,6 +190,10 @@ resubmitted: CSV gains `bad_record_number`, `bad_reason` and `bad_errors`; JSON 
   transaction. After a crash or restart the file in progress resumes after its last checkpoint; a batch sent again is
   harmless, since the API stores idempotently and a record's first failure is kept. On a clean shutdown processing
   stops before the next record. The database knows nothing about Kafka; where a file event sat is only logged.
+- **Failed records** are staged in the database (`file_ingestion.file_bad_records`) with each checkpoint, since S3
+  can't append and they must survive a restart; the bad-transactions file is written from them once the file is read.
+  They stay queryable for 30 days after the file finishes (`FILES_BAD_RECORD_RETENTION`), then a job deletes them; the
+  bad-transactions file keeps them for good.
 - **Retries.** If S3 or the API is unavailable the file is tried again from its checkpoint, 5 s doubling to 5 minutes;
   after 10 attempts without progress (`FILES_MAX_ATTEMPTS`) it's `FAILED`. The row shows `attempts`, `last_error` and
   `next_attempt_at` meanwhile.
@@ -208,7 +213,13 @@ docker compose exec postgres psql -U transactions -d transactions -c \
 ```
 
 One worker instance processes files: a second would resume the same file. (The database still keeps two instances
-from processing two files at once.)
+from processing two files at once.) To protect this, `transaction-files` has exactly one partition, and the worker
+refuses to start if it has more. Kafka can't remove partitions, so a topic created earlier with more must be deleted
+(once no file event is waiting on it) for the worker to recreate it:
+
+```sh
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic transaction-files
+```
 
 To submit a generated file locally (uploads to the S3 emulator, sends the file event, follows its progress in the
 database and downloads the bad-transactions file next to the input):
@@ -228,7 +239,7 @@ it can't. The broker's auto-creation is off, so no other client can create a top
 |---|---|---|---|
 | `transaction-events` | 6 | 7 days (replay window) | `TOPIC_TRANSACTION_EVENTS_` |
 | `bad-transactions` | 3 | 30 days (investigate and replay) | `TOPIC_BAD_TRANSACTIONS_` |
-| `transaction-files` | 3 | 30 days | `TOPIC_FILE_EVENTS_` |
+| `transaction-files` | 1, always (checked on startup; see below) | 30 days | `TOPIC_FILE_EVENTS_` |
 | `transaction-file-outcomes` | 3 | Compacted: the latest outcome of every file | `TOPIC_FILE_OUTCOMES_` |
 
 Each topic takes `_PARTITIONS`, `_REPLICAS`, `_MIN_ISR` and `_RETENTION` (e.g. `TOPIC_BAD_TRANSACTIONS_RETENTION=90d`).

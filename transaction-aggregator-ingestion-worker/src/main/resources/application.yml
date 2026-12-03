@@ -16,11 +16,21 @@ spring:
   flyway:
     schemas: file_ingestion
     default-schema: file_ingestion
+  jpa:
+    # Flyway owns the schema; Hibernate only checks that the entities match it.
+    hibernate:
+      ddl-auto: validate
+    # No web views to render, and no lazy loading outside transactions.
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: file_ingestion
   task:
     scheduling:
-      # Processing files, sending file outcome events and refreshing metrics run side by side.
+      # Processing files, sending file outcome events, purging old failed records and refreshing metrics run side
+      # by side.
       pool:
-        size: 3
+        size: 4
       shutdown:
         # On shutdown, file processing stops before the next record.
         await-termination: true
@@ -59,6 +69,10 @@ transaction-aggregator:
     max-attempts: ${FILES_MAX_ATTEMPTS:10}
     retry-initial-delay: ${FILES_RETRY_INITIAL_DELAY:5s}
     retry-max-delay: ${FILES_RETRY_MAX_DELAY:5m}
+    # Failed records stay queryable in the database this long after their file finished; the bad-transactions file
+    # keeps them for good.
+    bad-record-retention: ${FILES_BAD_RECORD_RETENTION:30d}
+    bad-record-purge-interval: ${FILES_BAD_RECORD_PURGE_INTERVAL:1h}
     bad-files:
       # Empty: write next to the input file, in its bucket.
       bucket: ${BAD_FILES_BUCKET:}
@@ -88,7 +102,9 @@ transaction-aggregator:
       retention: ${TOPIC_BAD_TRANSACTIONS_RETENTION:30d}
     file-events:
       name: ${TOPIC_FILE_EVENTS:transaction-files}
-      partitions: ${TOPIC_FILE_EVENTS_PARTITIONS:3}
+      # Exactly 1, checked on startup: one consumer takes every file event, in order (file ingestion runs on a single
+      # worker instance). Not configurable for that reason.
+      partitions: 1
       replicas: ${TOPIC_FILE_EVENTS_REPLICAS:1}
       min-in-sync-replicas: ${TOPIC_FILE_EVENTS_MIN_ISR:1}
       retention: ${TOPIC_FILE_EVENTS_RETENTION:30d}

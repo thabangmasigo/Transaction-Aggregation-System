@@ -33,6 +33,11 @@ to return updates in general so the source knows if events have been processed o
 7. Reader vs Writer instance
 8. review worker error handling: The worker retries a failed batch forever, even when the failure is caused by bad data 
 or a bug rather than an outage, so one bad batch can stall its partition indefinitely.
+9. Scaling file ingestion (not addressing for now): the transaction-files topic has exactly one partition, and the
+worker refuses to start if it has more, so a single consumer takes every file event in order and only one worker
+instance ingests files. This protects the worker: it isn't safe to process files on several instances (two would
+resume the same file). Kafka can't remove partitions, so a topic created with more has to be deleted and recreated.
+Scaling out would need a lease on the file being processed (or per-partition queues), and partitions added back.
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
@@ -87,7 +92,7 @@ Kafka: no topics, partitions or offsets are stored (where a file event sat is lo
 as soon as they're recorded; files are processed one at a time, oldest first (enforced by a unique index).
 4. Each API batch is a checkpoint: its failed records and the checkpoint after it are saved in one transaction. After
 a crash the file resumes after its last checkpoint, re-sending at most one batch, which is idempotent. Single worker
-instance assumed for files; more would need a lease on the file being processed.
+instance assumed for files, enforced through a single-partition transaction-files topic (see future item 9).
 5. transaction-file-outcomes carries an event only when a file reaches a final state (COMPLETED, REJECTED, FAILED,
 CANCELLED), written through a transactional outbox so state change and event can't disagree.
 6. Cancelling is a file event with "action": "CANCEL"; a file being processed stops at its next checkpoint. Records
@@ -99,4 +104,15 @@ resubmissionOf would close the loop.
 9. Future: provenance (file id, record number) isn't stored with the transaction in the API's database yet, which the
 traceability requirement will need.
 10. Locally, S3 is Adobe S3Mock; the worker works against AWS S3 or any S3-compatible store via S3_ENDPOINT.
+11. The worker's file tracking uses JPA (Spring Data JPA, Hibernate), while the API stays on plain JDBC (see the
+aggregation decisions): the worker's data is a few entities changed one at a time, a good fit for JPA, whereas the
+API's reads are aggregations and its writes need INSERT ... ON CONFLICT. State rules live on the TrackedFile entity,
+and optimistic locking (a version column) keeps a change based on a stale read, such as a checkpoint racing a cancel
+request, from overwriting a newer one: the later change fails and is retried. Flyway owns the schema; Hibernate only
+validates it.
+12. A file's failed records are staged in the database rather than written straight to its bad-transactions file: S3
+objects can't be appended to, local memory or disk doesn't survive a restart, and the failures must be saved in the
+same transaction as the checkpoint so a resumed file loses none and repeats none. (S3 multipart upload was
+considered: its 5 MB minimum part size means failures still need durable buffering between parts.) The rows stay
+queryable for 30 days after the file finishes, then are purged; the bad-transactions file is the permanent copy.
 

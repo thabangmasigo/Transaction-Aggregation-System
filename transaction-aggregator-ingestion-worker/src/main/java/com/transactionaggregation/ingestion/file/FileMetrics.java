@@ -23,6 +23,8 @@ import org.springframework.stereotype.Component;
  * <li>{@code files_processed_total{state}}: files reaching a state: {@code queued} when
  * received, then one of {@code completed}, {@code rejected}, {@code failed} or
  * {@code cancelled}; plus {@code skipped} for file events of files already known.</li>
+ * <li>{@code file_bad_records_purged_total}: failed records deleted from the database
+ * after their retention.</li>
  * <li>{@code file_records_total{outcome}}: records of files by outcome: {@code created},
  * {@code duplicate}, or {@code bad} (in the file's bad-transactions file).</li>
  * <li>{@code files_queued}, {@code files_processing}: files in each state now.</li>
@@ -51,12 +53,14 @@ class FileMetrics {
 
 	private final Counter bad;
 
-	private final ObjectProvider<FileRepository> repository;
+	private final Counter purged;
 
-	private final AtomicReference<FileRepository.Backlog> backlog = new AtomicReference<>(
-			new FileRepository.Backlog(0, 0, null, null));
+	private final ObjectProvider<FileTracking> repository;
 
-	FileMetrics(final MeterRegistry registry, final ObjectProvider<FileRepository> repository) {
+	private final AtomicReference<FileTracking.Backlog> backlog = new AtomicReference<>(
+			new FileTracking.Backlog(0, 0, null, null));
+
+	FileMetrics(final MeterRegistry registry, final ObjectProvider<FileTracking> repository) {
 		this.repository = repository;
 		for (FileState state : FileState.values()) {
 			if (state == FileState.QUEUED || state.isFinal()) {
@@ -67,9 +71,12 @@ class FileMetrics {
 		this.created = records(registry, "created");
 		this.duplicate = records(registry, "duplicate");
 		this.bad = records(registry, "bad");
+		this.purged = Counter.builder("file.bad.records.purged")
+			.description("Failed records deleted from the database after their retention")
+			.register(registry);
 		gauge(registry, "files.queued", "Files waiting for the file before them to finish", null,
-				FileRepository.Backlog::queued);
-		gauge(registry, "files.processing", "Files being processed", null, FileRepository.Backlog::processing);
+				FileTracking.Backlog::queued);
+		gauge(registry, "files.processing", "Files being processed", null, FileTracking.Backlog::processing);
 		gauge(registry, "files.queued.oldest", "How long the oldest queued file has waited to start", "seconds",
 				(b) -> age(b.oldestQueued()));
 		gauge(registry, "file.processing.progress.age", "Time since the file being processed last made progress",
@@ -91,7 +98,7 @@ class FileMetrics {
 	}
 
 	private void gauge(final MeterRegistry registry, final String name, final String description, final String unit,
-			final ToDoubleFunction<FileRepository.Backlog> value) {
+			final ToDoubleFunction<FileTracking.Backlog> value) {
 		Gauge.builder(name, this.backlog, (b) -> value.applyAsDouble(b.get()))
 			.description(description)
 			.baseUnit(unit)
@@ -121,6 +128,10 @@ class FileMetrics {
 
 	void skipped() {
 		this.skipped.increment();
+	}
+
+	void purged(final long records) {
+		this.purged.increment(records);
 	}
 
 	void records(final long created, final long duplicate, final long bad) {

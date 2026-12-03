@@ -56,14 +56,14 @@ class FileIngestion {
 
 	private final AggregationApiClient api;
 
-	private final FileRepository files;
+	private final FileTracking files;
 
 	private final FileMetrics metrics;
 
 	private final int batchSize;
 
 	FileIngestion(final FileStore fileStore, final SourceTransactionMapper mapper, final AggregationApiClient api,
-			final FileRepository files, final FileMetrics metrics, final WorkerProperties properties) {
+			final FileTracking files, final FileMetrics metrics, final WorkerProperties properties) {
 		this.fileStore = fileStore;
 		this.mapper = mapper;
 		this.api = api;
@@ -148,7 +148,7 @@ class FileIngestion {
 		progress.created += created;
 		progress.duplicate += duplicate;
 		boolean cancelled = this.files.checkpoint(file.fileId(),
-				new FileRepository.Checkpoint(progress.last, progress.created, progress.duplicate), bad, Instant.now());
+				new FileTracking.Checkpoint(progress.last, progress.created, progress.duplicate), bad, Instant.now());
 		this.metrics.records(created, duplicate, bad.size());
 		progress.saved();
 		return cancelled;

@@ -33,7 +33,7 @@ class FileEventListener {
 
 	private static final Logger logger = LoggerFactory.getLogger(FileEventListener.class);
 
-	private final FileRepository files;
+	private final FileTracking files;
 
 	private final FileLifecycle lifecycle;
 
@@ -43,7 +43,7 @@ class FileEventListener {
 
 	private final Validator validator;
 
-	FileEventListener(final FileRepository files, final FileLifecycle lifecycle, final FileMetrics metrics,
+	FileEventListener(final FileTracking files, final FileLifecycle lifecycle, final FileMetrics metrics,
 			final JsonMapper jsonMapper, final Validator validator) {
 		this.files = files;
 		this.lifecycle = lifecycle;

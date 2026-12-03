@@ -23,12 +23,16 @@ import org.springframework.validation.annotation.Validated;
  * @param maxAttempts attempts at a file without progress (S3 or the API unavailable)
  * before it's failed
  * @param retryInitialDelay delay before the second attempt, doubling for each one after
+ * @param badRecordRetention how long a finished file's failed records stay in the
+ * database (they're always in its bad-transactions file)
+ * @param badRecordPurgeInterval how often failed records past their retention are deleted
  */
 @Validated
 @ConfigurationProperties("transaction-aggregator.files")
 public record FileProperties(@NotBlank String consumerGroup, @NotNull Duration pollInterval,
 		@NotNull Duration outboxRelayInterval, @Min(1) int maxAttempts, @NotNull Duration retryInitialDelay,
-		@NotNull Duration retryMaxDelay, @Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
+		@NotNull Duration retryMaxDelay, @NotNull Duration badRecordRetention, @NotNull Duration badRecordPurgeInterval,
+		@Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
 
 	/**
 	 * Where bad-transactions files go:

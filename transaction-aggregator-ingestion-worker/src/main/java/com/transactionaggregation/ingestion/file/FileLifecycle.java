@@ -19,13 +19,13 @@ class FileLifecycle {
 
 	private static final Logger logger = LoggerFactory.getLogger(FileLifecycle.class);
 
-	private final FileRepository files;
+	private final FileTracking files;
 
 	private final Outbox outbox;
 
 	private final FileMetrics metrics;
 
-	FileLifecycle(final FileRepository files, final Outbox outbox, final FileMetrics metrics) {
+	FileLifecycle(final FileTracking files, final Outbox outbox, final FileMetrics metrics) {
 		this.files = files;
 		this.outbox = outbox;
 		this.metrics = metrics;

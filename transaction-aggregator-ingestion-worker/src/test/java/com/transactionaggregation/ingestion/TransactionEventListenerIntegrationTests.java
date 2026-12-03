@@ -98,10 +98,11 @@ class TransactionEventListenerIntegrationTests {
 		try (Admin admin = Admin
 			.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, this.broker.getBrokersAsString()))) {
 			Map<String, TopicDescription> topics = admin
-				.describeTopics(List.of("transaction-events", "bad-transactions"))
+				.describeTopics(List.of("transaction-events", "bad-transactions", "transaction-files"))
 				.allTopicNames()
 				.get();
 			assertThat(topics.get("transaction-events").partitions()).hasSize(4);
+			assertThat(topics.get("transaction-files").partitions()).hasSize(1);
 			assertThat(topics.get("bad-transactions").partitions()).hasSize(3);
 			ConfigResource badTopic = new ConfigResource(ConfigResource.Type.TOPIC, "bad-transactions");
 			Config config = admin.describeConfigs(List.of(badTopic)).all().get().get(badTopic);

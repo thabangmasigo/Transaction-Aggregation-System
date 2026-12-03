@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import com.transactionaggregation.ingestion.api.CanonicalTransaction;
 import com.transactionaggregation.ingestion.file.storage.FileStore;
 import com.transactionaggregation.ingestion.file.storage.FileUnavailableException;
 import com.transactionaggregation.ingestion.file.storage.S3Location;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.Consumer;
@@ -49,10 +51,12 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.ResourceAccessException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
@@ -78,7 +82,16 @@ class FileIngestionIntegrationTests {
 	private JsonMapper jsonMapper;
 
 	@Autowired
-	private FileRepository files;
+	private FileTracking files;
+
+	@Autowired
+	private TrackedFileRepository trackedFiles;
+
+	@Autowired
+	private BadRecordPurge badRecordPurge;
+
+	@Autowired
+	private MeterRegistry meterRegistry;
 
 	@Autowired
 	private JdbcClient jdbc;
@@ -376,6 +389,71 @@ class FileIngestionIntegrationTests {
 			.atMost(Duration.ofSeconds(5))
 			.untilAsserted(() -> assertThat(outcomesFor(fileId)).extracting((n) -> n.get("state").stringValue())
 				.containsExactly("COMPLETED"));
+	}
+
+	@Test
+	void aChangeBasedOnAStaleReadOfAFileFailsInsteadOfOverwritingANewerOne() {
+		String fileId = UUID.randomUUID().toString();
+		this.jdbc
+			.sql("""
+					INSERT INTO files (file_id, state, location, file_name, format, event, received_at, started_at, updated_at)
+					VALUES (:id, 'PROCESSING', 's3://transaction-files/never-read.csv', 'never-read.csv', 'CSV', '{}',
+					    now(), now(), now())
+					""")
+			.param("id", fileId)
+			.update();
+		TrackedFile stale = this.trackedFiles.findById(fileId).orElseThrow();
+
+		// Meanwhile a cancel request is saved...
+		assertThat(this.files.requestCancel(fileId, Instant.now())).isTrue();
+
+		// ...so a change based on the earlier read is refused, rather than undoing the
+		// cancel request.
+		stale.checkpoint(new FileTracking.Checkpoint(1, 1, 0), Instant.now());
+		assertThatExceptionOfType(ObjectOptimisticLockingFailureException.class)
+			.isThrownBy(() -> this.trackedFiles.save(stale));
+		assertThat(this.files.find(fileId).orElseThrow().cancelRequested()).isTrue();
+	}
+
+	@Test
+	void deletesFailedRecordsOfFilesFinishedLongerAgoThanTheRetention() {
+		String old = UUID.randomUUID().toString();
+		String recent = UUID.randomUUID().toString();
+		String processing = UUID.randomUUID().toString();
+		insertFileWithFailedRecords(old, "COMPLETED", "now() - interval '40 days'");
+		insertFileWithFailedRecords(recent, "COMPLETED", "now() - interval '1 day'");
+		insertFileWithFailedRecords(processing, "PROCESSING", "NULL");
+		double purgedBefore = this.meterRegistry.get("file.bad.records.purged").counter().count();
+
+		this.badRecordPurge.purge();
+
+		assertThat(failedRecordCount(old)).isZero();
+		assertThat(failedRecordCount(recent)).isEqualTo(2);
+		assertThat(failedRecordCount(processing)).isEqualTo(2);
+		assertThat(this.meterRegistry.get("file.bad.records.purged").counter().count() - purgedBefore).isEqualTo(2);
+		// The file itself stays, with its outcome.
+		assertThat(this.files.find(old)).hasValueSatisfying((file) -> assertThat(file.badRecords()).isEqualTo(2));
+	}
+
+	private void insertFileWithFailedRecords(final String fileId, final String state, final String finishedAt) {
+		this.jdbc.sql("""
+				INSERT INTO files (file_id, state, location, file_name, format, event, received_at, started_at,
+				    updated_at, finished_at, bad_records)
+				VALUES (:id, :state, 's3://transaction-files/%s.csv', 'x.csv', 'CSV', '{}', now(), now(), now(), %s, 2)
+				""".formatted(fileId, finishedAt)).param("id", fileId).param("state", state).update();
+		for (int number = 1; number <= 2; number++) {
+			this.jdbc.sql("""
+					INSERT INTO file_bad_records (file_id, record_number, reason, errors, payload)
+					VALUES (:id, :number, 'INVALID', '["amount: must be greater than 0"]', '{}')
+					""").param("id", fileId).param("number", number).update();
+		}
+	}
+
+	private long failedRecordCount(final String fileId) {
+		return this.jdbc.sql("SELECT count(*) FROM file_bad_records WHERE file_id = :id")
+			.param("id", fileId)
+			.query(Long.class)
+			.single();
 	}
 
 	@Test

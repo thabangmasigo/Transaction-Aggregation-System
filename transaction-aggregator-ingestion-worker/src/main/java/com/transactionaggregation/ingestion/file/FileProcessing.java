@@ -39,7 +39,7 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 
 	private static final Logger logger = LoggerFactory.getLogger(FileProcessing.class);
 
-	private final FileRepository files;
+	private final FileTracking files;
 
 	private final FileIngestion ingestion;
 
@@ -51,7 +51,7 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 
 	private volatile boolean stopping;
 
-	FileProcessing(final FileRepository files, final FileIngestion ingestion, final FileLifecycle lifecycle,
+	FileProcessing(final FileTracking files, final FileIngestion ingestion, final FileLifecycle lifecycle,
 			final FileStore fileStore, final FileProperties properties) {
 		this.files = files;
 		this.ingestion = ingestion;
