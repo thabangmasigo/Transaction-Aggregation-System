@@ -29,11 +29,14 @@ public class FileTracking {
 
 	private final EntityManager entityManager;
 
+	private final FileLeadership leadership;
+
 	FileTracking(final TrackedFileRepository files, final FailedRecordRepository failedRecords,
-			final EntityManager entityManager) {
+			final EntityManager entityManager, final FileLeadership leadership) {
 		this.files = files;
 		this.failedRecords = failedRecords;
 		this.entityManager = entityManager;
+		this.leadership = leadership;
 	}
 
 	@Transactional(readOnly = true)
@@ -77,7 +80,7 @@ public class FileTracking {
 	 */
 	@Transactional
 	Optional<String> startNext(final Instant now) {
-		if (this.files.existsByState(FileState.PROCESSING)) {
+		if (!this.leadership.holdsLeadership() || this.files.existsByState(FileState.PROCESSING)) {
 			return Optional.empty();
 		}
 		return this.files.findFirstByStateOrderByReceivedAtAscFileIdAsc(FileState.QUEUED).map((file) -> {
@@ -95,14 +98,19 @@ public class FileTracking {
 	 * @param checkpoint the last record sent and the file's totals so far
 	 * @param bad the batch's records that couldn't be stored
 	 * @param now the current time
-	 * @return whether cancelling the file was requested meanwhile (or it's no longer
-	 * being processed)
+	 * @return whether to go on, or stop because the file was cancelled or this instance
+	 * isn't the leader any more (then nothing is saved)
 	 */
 	@Transactional
-	boolean checkpoint(final String fileId, final Checkpoint checkpoint, final List<BadRecord> bad, final Instant now) {
+	CheckpointResult checkpoint(final String fileId, final Checkpoint checkpoint, final List<BadRecord> bad,
+			final Instant now) {
+		if (!this.leadership.holdsLeadership()) {
+			// Another instance leads now: nothing from this one is saved.
+			return CheckpointResult.NOT_LEADER;
+		}
 		TrackedFile file = this.files.findById(fileId).orElse(null);
 		if (file == null || file.state() != FileState.PROCESSING) {
-			return true;
+			return CheckpointResult.CANCEL_REQUESTED;
 		}
 		if (!bad.isEmpty()) {
 			Set<Long> saved = new HashSet<>(
@@ -113,14 +121,16 @@ public class FileTracking {
 				}
 			}
 		}
-		return file.checkpoint(checkpoint, now);
+		return file.checkpoint(checkpoint, now) ? CheckpointResult.CANCEL_REQUESTED : CheckpointResult.CONTINUE;
 	}
 
 	/** The whole file has been read and sent; its bad-transactions file is left. */
 	@Transactional
 	void read(final String fileId, final long recordsRead, final List<String> columns, final List<String> warnings,
 			final Instant now) {
-		this.files.findById(fileId).ifPresent((file) -> file.read(recordsRead, columns, warnings, now));
+		if (this.leadership.holdsLeadership()) {
+			this.files.findById(fileId).ifPresent((file) -> file.read(recordsRead, columns, warnings, now));
+		}
 	}
 
 	/** The file's records that couldn't be stored, in record number order. */
@@ -155,7 +165,9 @@ public class FileTracking {
 	@Transactional
 	void retryLater(final String fileId, final int attempts, final Instant nextAttemptAt, final String error,
 			final Instant now) {
-		this.files.findById(fileId).ifPresent((file) -> file.retryLater(attempts, nextAttemptAt, error, now));
+		if (this.leadership.holdsLeadership()) {
+			this.files.findById(fileId).ifPresent((file) -> file.retryLater(attempts, nextAttemptAt, error, now));
+		}
 	}
 
 	/** Asks processing of a file to stop at its next checkpoint. */
@@ -213,6 +225,21 @@ public class FileTracking {
 	 * @param duplicate the file's records already stored so far
 	 */
 	record Checkpoint(long record, long created, long duplicate) {
+
+	}
+
+	/** What a checkpoint means for processing. */
+	enum CheckpointResult {
+
+		/** Saved; go on. */
+		CONTINUE,
+		/** Saved, but the file was cancelled (or finished) meanwhile: stop. */
+		CANCEL_REQUESTED,
+		/**
+		 * Not saved: this instance isn't the leader any more. Stop; the leader resumes
+		 * the file.
+		 */
+		NOT_LEADER
 
 	}
 

@@ -243,3 +243,24 @@ tests:
                 Files are processed one at a time. A large file, or a slow or unavailable API, holds up the ones behind
                 it.
 
+  - name: no file processing leader alerts after a while
+    interval: 1m
+    input_series:
+      - series: 'file_processing_leader{instance="worker-a"}'
+        values: "1 1 0 0 0 0 0"
+      - series: 'file_processing_leader{instance="worker-b"}'
+        values: "0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NoFileProcessingLeader
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: NoFileProcessingLeader
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: No worker is the file processing leader
+              description: >-
+                Files are queued but not processed. Workers renew or take the lease in file_ingestion.file_processing_leader;
+                check that a worker is running and can reach the database.
+

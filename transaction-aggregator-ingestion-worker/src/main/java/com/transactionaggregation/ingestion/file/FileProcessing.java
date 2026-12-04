@@ -31,8 +31,9 @@ import org.springframework.stereotype.Component;
  * without progress. A file that can't be read at all (missing, forbidden, not in its
  * format) fails at once. On shutdown, processing stops before the next record.
  * <p>
- * Assumes a single worker instance processes files: a second one would resume the same
- * file. The database still keeps two instances from processing two files at once.
+ * Only the file processing leader processes files (see {@link FileLeadership}). An
+ * instance that loses leadership stops before its next record, or at its next checkpoint,
+ * which the database refuses; the new leader resumes the file from its last checkpoint.
  */
 @Component
 class FileProcessing implements ApplicationListener<ContextClosedEvent> {
@@ -49,20 +50,24 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 
 	private final FileProperties properties;
 
+	private final FileLeadership leadership;
+
 	private volatile boolean stopping;
 
 	FileProcessing(final FileTracking files, final FileIngestion ingestion, final FileLifecycle lifecycle,
-			final FileStore fileStore, final FileProperties properties) {
+			final FileStore fileStore, final FileProperties properties, final FileLeadership leadership) {
 		this.files = files;
 		this.ingestion = ingestion;
 		this.lifecycle = lifecycle;
 		this.fileStore = fileStore;
 		this.properties = properties;
+		this.leadership = leadership;
 	}
 
 	@Scheduled(fixedDelayString = "${transaction-aggregator.files.poll-interval}")
 	void processNext() {
-		if (this.stopping) {
+		// Only the file processing leader processes files.
+		if (this.stopping || !this.leadership.isLeader()) {
 			return;
 		}
 		Instant now = Instant.now();
@@ -92,11 +97,13 @@ class FileProcessing implements ApplicationListener<ContextClosedEvent> {
 
 	private void process(final TrackedFile file) {
 		try {
-			switch (this.ingestion.ingest(file, () -> this.stopping)) {
+			// Stops before the next record on shutdown, or once this instance learns it
+			// isn't the leader.
+			switch (this.ingestion.ingest(file, () -> this.stopping || !this.leadership.isLeader())) {
 				case READ -> complete(this.files.find(file.fileId()).orElseThrow());
 				case CANCELLED -> this.lifecycle.cancel(file.fileId());
-				case STOPPED ->
-					logger.info("Stopped file {} for shutdown; it resumes on the next start", file.fileId());
+				case STOPPED -> logger.info("Stopped file {}: {}; it resumes from its last checkpoint", file.fileId(),
+						this.stopping ? "shutting down" : "this instance isn't the file processing leader");
 			}
 		}
 		catch (FileUnavailableException ex) {

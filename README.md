@@ -212,8 +212,17 @@ docker compose exec postgres psql -U transactions -d transactions -c \
   "select file_id, state, checkpoint_record, records_read, bad_records, bad_file from file_ingestion.files order by received_at"
 ```
 
-One worker instance processes files: a second would resume the same file. (The database still keeps two instances
-from processing two files at once.) To protect this, `transaction-files` has exactly one partition, and the worker
+Several worker instances can run, but only one processes files: the **file processing leader**, elected through a
+lease in `file_ingestion.file_processing_leader`. Every instance runs the same heartbeat
+(`FILES_LEADER_RENEW_INTERVAL`, default 10 s): the leader renews its lease, the others take it over once it has
+expired, i.e. the leader hasn't renewed for `FILES_LEADER_LEASE_DURATION` (default 30 s) because it crashed, stalled
+or lost the database. Expiry uses the database's clock. Any instance records file events; which one consumes them is
+unrelated to leadership. Starting a file, every checkpoint and every final state reached by processing are written
+only while the writer's lease is current, so an instance that lost leadership without noticing has its writes
+refused and stops; the new leader resumes the file from its last checkpoint. A leader shutting down releases its
+lease, so another takes over at once. `FILES_INSTANCE_ID` names an instance (default: host name plus a random suffix).
+
+`transaction-files` has exactly one partition, so one instance consumes file events, in order, and the worker
 refuses to start if it has more. Kafka can't remove partitions, so a topic created earlier with more must be deleted
 (once no file event is waiting on it) for the worker to recreate it:
 

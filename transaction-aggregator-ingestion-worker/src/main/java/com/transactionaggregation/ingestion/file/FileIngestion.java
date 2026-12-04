@@ -44,7 +44,8 @@ class FileIngestion {
 		/** Stopped because the file was cancelled. */
 		CANCELLED,
 		/**
-		 * Stopped because the worker is shutting down; resumes from the last checkpoint.
+		 * Stopped because the worker is shutting down or isn't the file processing leader
+		 * any more; the file resumes from its last checkpoint, on the leader.
 		 */
 		STOPPED
 
@@ -74,8 +75,8 @@ class FileIngestion {
 
 	Outcome ingest(final TrackedFile file, final BooleanSupplier stopping) {
 		if (file.recordsRead() != null) {
-			return Outcome.READ; // read completely before a restart; only the
-									// bad-transactions file is left
+			// Read completely before a restart; only the bad-transactions file is left.
+			return Outcome.READ;
 		}
 		Progress progress = new Progress(file);
 		List<String> columns;
@@ -86,12 +87,12 @@ class FileIngestion {
 					return; // sent before a restart
 				}
 				if (stopping.getAsBoolean()) {
-					throw new Stop(Outcome.STOPPED); // the batch so far isn't saved; it's
-														// read again on resume
+					// The batch so far isn't saved; it's read again on resume.
+					throw new Stop(Outcome.STOPPED);
 				}
 				progress.add(record, this.mapper);
-				if (progress.pending() >= this.batchSize && send(file, progress)) {
-					throw new Stop(Outcome.CANCELLED);
+				if (progress.pending() >= this.batchSize) {
+					stopIfNeeded(send(file, progress));
 				}
 			});
 		}
@@ -101,8 +102,13 @@ class FileIngestion {
 		catch (IOException ex) {
 			throw new UncheckedIOException(ex);
 		}
-		if (progress.hasUnsaved() && send(file, progress)) {
-			return Outcome.CANCELLED;
+		if (progress.hasUnsaved()) {
+			try {
+				stopIfNeeded(send(file, progress));
+			}
+			catch (Stop stop) {
+				return stop.outcome;
+			}
 		}
 		List<String> warnings = new ArrayList<>();
 		if (file.expectedRecordCount() != null && file.expectedRecordCount() != progress.recordsRead) {
@@ -114,9 +120,11 @@ class FileIngestion {
 
 	/**
 	 * Sends the batch to the API and saves its outcome with the checkpoint after it.
-	 * @return whether the file was cancelled meanwhile
+	 * @return whether to go on, or stop because the file was cancelled or this instance
+	 * isn't the leader any more (then its outcome isn't saved; the leader sends the batch
+	 * again)
 	 */
-	private boolean send(final TrackedFile file, final Progress progress) {
+	private FileTracking.CheckpointResult send(final TrackedFile file, final Progress progress) {
 		List<Progress.Item> batch = progress.batch;
 		List<BadRecord> bad = new ArrayList<>(progress.unreadable);
 		long created = 0;
@@ -147,11 +155,22 @@ class FileIngestion {
 		}
 		progress.created += created;
 		progress.duplicate += duplicate;
-		boolean cancelled = this.files.checkpoint(file.fileId(),
+		FileTracking.CheckpointResult result = this.files.checkpoint(file.fileId(),
 				new FileTracking.Checkpoint(progress.last, progress.created, progress.duplicate), bad, Instant.now());
-		this.metrics.records(created, duplicate, bad.size());
+		if (result != FileTracking.CheckpointResult.NOT_LEADER) {
+			this.metrics.records(created, duplicate, bad.size());
+		}
 		progress.saved();
-		return cancelled;
+		return result;
+	}
+
+	private static void stopIfNeeded(final FileTracking.CheckpointResult result) {
+		switch (result) {
+			case CONTINUE -> {
+			}
+			case CANCEL_REQUESTED -> throw new Stop(Outcome.CANCELLED);
+			case NOT_LEADER -> throw new Stop(Outcome.STOPPED);
+		}
 	}
 
 	/**

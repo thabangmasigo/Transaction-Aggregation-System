@@ -135,6 +135,19 @@ groups:
             Processing is retrying (S3 or the API unavailable) or stuck. The file's row in file_ingestion.files has
             the last error and attempts; every queued file waits behind it.
 
+      - alert: NoFileProcessingLeader
+        # Each worker reports 1 while it leads. None leading means no file is processed; another instance should
+        # take over within one lease of the leader stopping.
+        expr: sum(file_processing_leader) < 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No worker is the file processing leader"
+          description: >-
+            Files are queued but not processed. Workers renew or take the lease in file_ingestion.file_processing_leader;
+            check that a worker is running and can reach the database.
+
       - alert: FilesQueuedTooLong
         expr: max(files_queued_oldest_seconds) > 3600
         for: 10m

@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Duration;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,6 +17,8 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Settings of file ingestion (the topics are with the worker's other topics).
  *
+ * @param instanceId identifies this worker instance in leader election; empty for the
+ * host name plus a random suffix
  * @param consumerGroup consumer group of the file events listener (the transaction events
  * listener has its own)
  * @param pollInterval how often the queue is checked for the next file
@@ -29,10 +32,28 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 @ConfigurationProperties("transaction-aggregator.files")
-public record FileProperties(@NotBlank String consumerGroup, @NotNull Duration pollInterval,
+public record FileProperties(String instanceId, @NotBlank String consumerGroup, @NotNull Duration pollInterval,
 		@NotNull Duration outboxRelayInterval, @Min(1) int maxAttempts, @NotNull Duration retryInitialDelay,
 		@NotNull Duration retryMaxDelay, @NotNull Duration badRecordRetention, @NotNull Duration badRecordPurgeInterval,
-		@Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
+		@Valid @NotNull Leadership leadership, @Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
+
+	/**
+	 * Leader election for file processing (see {@code FileLeadership}).
+	 *
+	 * @param leaseDuration how long leadership lasts without renewal; a leader that
+	 * doesn't renew in time loses it to the next instance that tries
+	 * @param renewInterval how often every instance renews (the leader) or tries to take
+	 * (the others) leadership; well under the lease, so a slow renewal doesn't cost it
+	 */
+	public record Leadership(@NotNull Duration leaseDuration, @NotNull Duration renewInterval) {
+
+		@AssertTrue(message = "must be shorter than the lease duration")
+		public boolean isRenewIntervalShorterThanLease() {
+			return this.renewInterval == null || this.leaseDuration == null
+					|| this.renewInterval.compareTo(this.leaseDuration) < 0;
+		}
+
+	}
 
 	/**
 	 * Where bad-transactions files go:

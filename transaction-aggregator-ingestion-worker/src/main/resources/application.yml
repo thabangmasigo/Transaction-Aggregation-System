@@ -27,10 +27,10 @@ spring:
         default_schema: file_ingestion
   task:
     scheduling:
-      # Processing files, sending file outcome events, purging old failed records and refreshing metrics run side
-      # by side.
+      # Processing files, renewing leadership, sending file outcome events, purging old failed records and refreshing
+      # metrics run side by side; renewing mustn't wait behind a file being processed.
       pool:
-        size: 4
+        size: 5
       shutdown:
         # On shutdown, file processing stops before the next record.
         await-termination: true
@@ -62,6 +62,15 @@ transaction-aggregator:
     base-url: ${AGGREGATION_API_BASE_URL:http://localhost:8080}
     batch-size: ${AGGREGATION_API_BATCH_SIZE:500}
   files:
+    # Identifies this instance in leader election (file_ingestion.file_processing_leader). Empty: host name plus a
+    # random suffix.
+    instance-id: ${FILES_INSTANCE_ID:}
+    # Only the leader processes files; any instance records file events.
+    leadership:
+      # A leader that doesn't renew within this time loses leadership to the next instance that tries.
+      lease-duration: ${FILES_LEADER_LEASE_DURATION:30s}
+      # How often every instance renews (the leader) or tries to take (the others) leadership. Well under the lease.
+      renew-interval: ${FILES_LEADER_RENEW_INTERVAL:10s}
     consumer-group: ${FILES_CONSUMER_GROUP:transaction-aggregator-file-intake}
     poll-interval: ${FILES_POLL_INTERVAL:2s}
     outbox-relay-interval: ${FILES_OUTBOX_RELAY_INTERVAL:1s}

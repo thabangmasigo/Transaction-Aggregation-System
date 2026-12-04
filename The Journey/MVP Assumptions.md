@@ -34,10 +34,11 @@ to return updates in general so the source knows if events have been processed o
 8. review worker error handling: The worker retries a failed batch forever, even when the failure is caused by bad data 
 or a bug rather than an outage, so one bad batch can stall its partition indefinitely.
 9. Scaling file ingestion (not addressing for now): the transaction-files topic has exactly one partition, and the
-worker refuses to start if it has more, so a single consumer takes every file event in order and only one worker
-instance ingests files. This protects the worker: it isn't safe to process files on several instances (two would
-resume the same file). Kafka can't remove partitions, so a topic created with more has to be deleted and recreated.
-Scaling out would need a lease on the file being processed (or per-partition queues), and partitions added back.
+worker refuses to start if it has more, so a single consumer takes every file event in order. Several worker
+instances can run safely (see leader election in the file ingestion decisions), but only the leader processes files,
+one at a time, so file throughput doesn't grow with instances. Kafka can't remove partitions, so a topic created with
+more has to be deleted and recreated. Processing files in parallel would need per-file (or per-partition) ownership
+instead of a single leader, and partitions added back.
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
@@ -91,8 +92,8 @@ files are read in parts).
 Kafka: no topics, partitions or offsets are stored (where a file event sat is logged). File events are acknowledged
 as soon as they're recorded; files are processed one at a time, oldest first (enforced by a unique index).
 4. Each API batch is a checkpoint: its failed records and the checkpoint after it are saved in one transaction. After
-a crash the file resumes after its last checkpoint, re-sending at most one batch, which is idempotent. Single worker
-instance assumed for files, enforced through a single-partition transaction-files topic (see future item 9).
+a crash the file resumes after its last checkpoint, re-sending at most one batch, which is idempotent. Only one
+instance processes files, through leader election (decision 13).
 5. transaction-file-outcomes carries an event only when a file reaches a final state (COMPLETED, REJECTED, FAILED,
 CANCELLED), written through a transactional outbox so state change and event can't disagree.
 6. Cancelling is a file event with "action": "CANCEL"; a file being processed stops at its next checkpoint. Records
@@ -115,4 +116,14 @@ objects can't be appended to, local memory or disk doesn't survive a restart, an
 same transaction as the checkpoint so a resumed file loses none and repeats none. (S3 multipart upload was
 considered: its 5 MB minimum part size means failures still need durable buffering between parts.) The rows stay
 queryable for 30 days after the file finishes, then are purged; the bad-transactions file is the permanent copy.
+13. Leader election for file processing: a lease in file_ingestion.file_processing_leader. Every instance runs the
+same heartbeat (renew interval, default 10s): the leader renews its lease, others take it over once it has expired
+(lease duration, default 30s), so a crashed or stalled leader is replaced within a lease. Expiry is decided by the
+database's clock in one atomic upsert, so instance clocks don't matter. Leadership is independent of which instance
+consumes file events (any instance records them). Only the leader starts or resumes files; starting a file, every
+checkpoint and every final state reached by processing check the lease in their own transaction (share-locking the
+lease row, so it can't change hands mid-write), so an instance that lost leadership without noticing has its writes
+refused and stops, and the new leader resumes the file from its last checkpoint. Locally, an instance also stops
+counting itself leader when its lease would have expired since its last successful renewal. A leader releases its
+lease on shutdown. The lease is about worker instances, not Kafka, so the database stays agnostic of Kafka.
 

@@ -25,10 +25,14 @@ class FileLifecycle {
 
 	private final FileMetrics metrics;
 
-	FileLifecycle(final FileTracking files, final Outbox outbox, final FileMetrics metrics) {
+	private final FileLeadership leadership;
+
+	FileLifecycle(final FileTracking files, final Outbox outbox, final FileMetrics metrics,
+			final FileLeadership leadership) {
 		this.files = files;
 		this.outbox = outbox;
 		this.metrics = metrics;
+		this.leadership = leadership;
 	}
 
 	void queue(final ReceivedFile file) {
@@ -52,22 +56,22 @@ class FileLifecycle {
 	void reject(final ReceivedFile file) {
 		// Queued and finished in one transaction, so it's never seen queued.
 		this.files.insert(file);
-		finish(file.fileId(), FileState.REJECTED, null, null, null);
+		finish(file.fileId(), FileState.REJECTED, null, null, null, false);
 	}
 
 	@Transactional
 	void complete(final String fileId, final long badRecords, final String badFile) {
-		finish(fileId, FileState.COMPLETED, badRecords, badFile, null);
+		finish(fileId, FileState.COMPLETED, badRecords, badFile, null, true);
 	}
 
 	@Transactional
 	void fail(final String fileId, final List<String> errors) {
-		finish(fileId, FileState.FAILED, null, null, errors);
+		finish(fileId, FileState.FAILED, null, null, errors, true);
 	}
 
 	@Transactional
 	void cancel(final String fileId) {
-		finish(fileId, FileState.CANCELLED, null, null, null);
+		finish(fileId, FileState.CANCELLED, null, null, null, true);
 	}
 
 	/**
@@ -85,11 +89,23 @@ class FileLifecycle {
 			logger.info("Cancelling file {} at its next checkpoint", fileId);
 			return true;
 		}
-		return finish(fileId, FileState.CANCELLED, null, null, null);
+		// Intake, on any instance: a queued file isn't being processed, so leadership
+		// isn't needed.
+		return finish(fileId, FileState.CANCELLED, null, null, null, false);
 	}
 
+	/**
+	 * Moves a file to a final state, with its outcome event.
+	 * @param byProcessing whether processing decided it (complete, fail, cancel at a
+	 * checkpoint), which only the leader may do; intake (reject, cancel a queued file)
+	 * may run on any instance
+	 */
 	private boolean finish(final String fileId, final FileState state, final Long badRecords, final String badFile,
-			final List<String> errors) {
+			final List<String> errors, final boolean byProcessing) {
+		if (byProcessing && !this.leadership.holdsLeadership()) {
+			logger.info("Not finishing file {} as {}: this instance isn't the file processing leader", fileId, state);
+			return false;
+		}
 		if (!this.files.finish(fileId, state, badRecords, badFile, errors, Instant.now())) {
 			return false;
 		}

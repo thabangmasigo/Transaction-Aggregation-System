@@ -65,7 +65,10 @@ import static org.mockito.BDDMockito.given;
 @SpringBootTest(properties = { "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
 		"transaction-aggregator.aggregation-api.batch-size=2", "transaction-aggregator.files.poll-interval=200ms",
 		"transaction-aggregator.files.outbox-relay-interval=200ms",
-		"transaction-aggregator.files.retry-initial-delay=100ms", "transaction-aggregator.files.max-attempts=3" })
+		"transaction-aggregator.files.retry-initial-delay=100ms", "transaction-aggregator.files.max-attempts=3",
+		// Short leases, so takeovers happen within a test.
+		"transaction-aggregator.files.leadership.lease-duration=2s",
+		"transaction-aggregator.files.leadership.renew-interval=200ms" })
 // No topics here and no auto-creation: the worker creates the topics it owns.
 @EmbeddedKafka(brokerProperties = "auto.create.topics.enable=false")
 class FileIngestionIntegrationTests {
@@ -89,6 +92,9 @@ class FileIngestionIntegrationTests {
 
 	@Autowired
 	private BadRecordPurge badRecordPurge;
+
+	@Autowired
+	private FileLeadership leadership;
 
 	@Autowired
 	private MeterRegistry meterRegistry;
@@ -117,6 +123,10 @@ class FileIngestionIntegrationTests {
 		this.jdbc.sql("DELETE FROM files").update();
 		this.jdbc.sql("DELETE FROM outbox").update();
 		this.store.reset();
+		// No leader: this instance wins the election at its next heartbeat (its own view
+		// may still say it leads, so wait for the lease itself).
+		this.jdbc.sql("DELETE FROM file_processing_leader").update();
+		await().until(() -> this.leadership.instanceId().equals(currentLeaseHolder()) && this.leadership.isLeader());
 		apiStoresValidTransactions();
 		Map<String, Object> props = KafkaTestUtils.consumerProps(this.broker, "outcomes-" + UUID.randomUUID(), false);
 		props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
@@ -454,6 +464,112 @@ class FileIngestionIntegrationTests {
 			.param("id", fileId)
 			.query(Long.class)
 			.single();
+	}
+
+	@Test
+	void leadsAndKeepsRenewingItsLease() {
+		Instant firstExpiry = leaseExpiry();
+
+		await().atMost(Duration.ofSeconds(5)).until(() -> leaseExpiry().isAfter(firstExpiry));
+
+		assertThat(leaseHolder()).isEqualTo(this.leadership.instanceId());
+		assertThat(this.meterRegistry.get("file.processing.leader").gauge().value()).isEqualTo(1);
+	}
+
+	@Test
+	void queuesFileEventsWithoutLeadingButOnlyTheLeaderProcessesThem() {
+		otherInstanceLeads(Duration.ofHours(1));
+		String fileId = UUID.randomUUID().toString();
+		this.store.put("s3://transaction-files/waiting.csv", HEADER + "t1,CUST1,1.00,ZAR\n");
+
+		// This instance consumes the file event and queues the file, but doesn't lead, so
+		// it doesn't process it.
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/waiting.csv\"}".formatted(fileId));
+		awaitState(fileId, FileState.QUEUED);
+		await().during(Duration.ofSeconds(1))
+			.atMost(Duration.ofSeconds(3))
+			.until(() -> this.files.find(fileId).orElseThrow().state() == FileState.QUEUED);
+
+		// The other instance stops renewing: once its lease expires, this one takes over
+		// and processes the file.
+		expireOtherInstancesLease();
+		awaitState(fileId, FileState.COMPLETED);
+		assertThat(leaseHolder()).isEqualTo(this.leadership.instanceId());
+	}
+
+	@Test
+	void takesOverOnlyOnceTheLeadersLeaseHasExpired() {
+		otherInstanceLeads(Duration.ofSeconds(2));
+
+		await().atMost(Duration.ofSeconds(1)).until(() -> !this.leadership.isLeader());
+		assertThat(leaseHolder()).isEqualTo("another-instance");
+
+		await().atMost(Duration.ofSeconds(5)).until(this.leadership::isLeader);
+		assertThat(leaseHolder()).isEqualTo(this.leadership.instanceId());
+	}
+
+	@Test
+	void stopsWhenAnotherInstanceLeadsAndTheNewLeaderResumesFromTheLastCheckpoint() {
+		String fileId = UUID.randomUUID().toString();
+		String start = HEADER + "t1,CUST1,1.00,ZAR\nt2,CUST2,2.00,ZAR\n";
+		CountDownLatch resume = this.store.putPausing("s3://transaction-files/handover.csv",
+				start + "t3,CUST3,3.00,ZAR\nt4,CUST4,4.00,ZAR\nt5,CUST5,5.00,ZAR\nt6,CUST6,6.00,ZAR\n", start.length());
+		submit(fileId, "{\"fileId\": \"%s\", \"location\": \"s3://transaction-files/handover.csv\"}".formatted(fileId));
+		await().atMost(Duration.ofSeconds(20))
+			.until(() -> this.files.find(fileId).map(TrackedFile::checkpointRecord).orElse(0L) == 2);
+
+		// Another instance leads while this one is mid-file (as if this one had stalled
+		// past its lease).
+		otherInstanceLeads(Duration.ofHours(1));
+		resume.countDown();
+
+		// This one stops: before its next record, or at its next checkpoint, which is
+		// refused. The file stays at
+		// record 2.
+		await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5)).until(() -> {
+			TrackedFile file = this.files.find(fileId).orElseThrow();
+			return file.state() == FileState.PROCESSING && file.checkpointRecord() == 2;
+		});
+
+		// Leading again, it resumes after record 2; anything sent after that is sent
+		// again, as duplicates.
+		expireOtherInstancesLease();
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(sentIds()).startsWith("t1", "t2").endsWith("t3", "t4", "t5", "t6");
+		assertThat(completed.recordsRead()).isEqualTo(6);
+		assertThat(completed.recordsCreated() + completed.recordsDuplicate()).isEqualTo(6);
+	}
+
+	/** Another instance holds a lease, written directly in the database. */
+	private void otherInstanceLeads(final Duration remaining) {
+		this.jdbc.sql("""
+				UPDATE file_processing_leader
+				SET holder = 'another-instance', acquired_at = now(), renewed_at = now(),
+				    expires_at = now() + make_interval(secs => :seconds)
+				""").param("seconds", remaining.toSeconds()).update();
+	}
+
+	/** The other instance stopped renewing and its lease ran out. */
+	private void expireOtherInstancesLease() {
+		this.jdbc.sql("UPDATE file_processing_leader SET expires_at = now() - interval '1 second'").update();
+	}
+
+	private String currentLeaseHolder() {
+		return this.jdbc.sql("SELECT holder FROM file_processing_leader WHERE expires_at > now()")
+			.query(String.class)
+			.optional()
+			.orElse(null);
+	}
+
+	private String leaseHolder() {
+		return this.jdbc.sql("SELECT holder FROM file_processing_leader").query(String.class).single();
+	}
+
+	private Instant leaseExpiry() {
+		return this.jdbc.sql("SELECT expires_at FROM file_processing_leader")
+			.query(java.time.OffsetDateTime.class)
+			.single()
+			.toInstant();
 	}
 
 	@Test
