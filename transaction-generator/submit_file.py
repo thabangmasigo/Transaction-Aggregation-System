@@ -77,10 +77,10 @@ def publish_file_event(file_id, event):
 def latest_status(file_id):
     """The file's row in the ingestion worker's database, if it's there yet."""
     query = f"SELECT row_to_json(f) FROM file_ingestion.files f WHERE file_id = '{file_id}'"
-    psql = ["psql", "-U", "transactions", "-d", "transactions", "-tAc", query]
-    compose_exec = ["docker", "compose", "-f", str(REPO_ROOT / "docker-compose.yml"), "exec", "-T", "postgres"]
+    # psql.sh supplies the database password from the container's secret file.
+    psql = [str(REPO_ROOT / "scripts" / "psql.sh"), "-tAc", query]
     # Not checked: a failed query (e.g. the schema isn't created yet) just means there's no status yet.
-    result = subprocess.run([*compose_exec, *psql], capture_output=True, text=True, check=False)
+    result = subprocess.run(psql, capture_output=True, text=True, check=False)
     line = result.stdout.strip()
     return json.loads(line) if line else None
 

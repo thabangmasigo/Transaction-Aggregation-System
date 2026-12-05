@@ -7,7 +7,7 @@ A proof of concept for a transaction aggregation system
 |---|---|---|
 | `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
 | `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Ingests transactions into the API from two sources: transaction events on Kafka, and files in S3 announced by file events. Tracks files in its own `file_ingestion` schema |
-| `postgres` | 5432 | Transaction storage (schema `public`, only the API) and file tracking (schema `file_ingestion`, only the worker) |
+| `postgres` | 5432 (this machine only) | Transaction storage (schema `public`, only the API) and file tracking (schema `file_ingestion`, only the worker) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
 | `s3` | 9000 (host), 9090 (in-network) | S3-compatible store for local runs (Adobe S3Mock): input and bad-transactions files |
 
@@ -21,8 +21,30 @@ publish its records as transaction events with `transaction-generator/publish_to
 ## Running
 
 ```sh
+scripts/init-secrets.sh        # once: creates the git-ignored secrets/ folder with random values
 docker compose up -d --build
 ```
+
+**Secrets** (database and Grafana passwords, S3 credentials) are Docker Compose secrets: one file each in `secrets/`,
+which is git-ignored (`secrets.example/` lists them). Each is mounted read-only under `/run/secrets` in only the
+services that need it, never put in the environment, so `docker compose config` and `docker inspect` don't show them.
+The API and worker read theirs as Spring configuration (`spring.config.import: configtree`), the file name being the
+property name, e.g. `spring.datasource.password`; their `application.yml` holds no default passwords. To run a service
+outside Docker, set `DB_PASSWORD`, or point `SECRETS_DIR` at a folder of such files.
+
+Postgres only applies `secrets/postgres_password` when it creates its database. With a `postgres-data` volume created
+before secrets were introduced, put the old password (`transactions`) in that file, or change the password in
+Postgres to the file's value (connecting with the old one):
+
+```sh
+docker compose exec -T -e PGPASSWORD=transactions postgres psql -U transactions -d transactions \
+  -c "ALTER USER transactions PASSWORD '$(cat secrets/postgres_password)'"
+```
+
+**Postgres access**: every connection needs the password, including from inside the container
+(`postgres/pg_hba.conf` replaces the image's default, which trusts local connections), and port 5432 is published on
+this machine's loopback only, not the network. `scripts/psql.sh` opens `psql` with the password taken from the
+container's secret file, e.g. `scripts/psql.sh -c "select count(*) from transactions"`.
 
 Health checks: `http://localhost:8090/actuator/health` (API) and `http://localhost:8081/actuator/health` (worker).
 Dashboards and alerts: see [Observability](#observability).
@@ -67,7 +89,7 @@ and CI.
 
 | | URL | |
 |---|---|---|
-| Grafana | http://localhost:3000 | "Transaction Aggregation" dashboard (anonymous view; admin/admin to edit) |
+| Grafana | http://localhost:3000 | "Transaction Aggregation" dashboard (anonymous view; sign in as `admin` with `secrets/grafana_admin_password` to edit) |
 | Prometheus | http://localhost:9090 | Metrics, alert rules and their state (`/alerts`) |
 | Alertmanager | http://localhost:9093 | Firing alerts; no notification receiver configured locally |
 
@@ -208,7 +230,7 @@ resubmitted: CSV gains `bad_record_number`, `bad_reason` and `bad_errors`; JSON 
   afterwards, so it's never lost or sent for a change that didn't happen.
 
 ```sh
-docker compose exec postgres psql -U transactions -d transactions -c \
+scripts/psql.sh -c \
   "select file_id, state, checkpoint_record, records_read, bad_records, bad_file from file_ingestion.files order by received_at"
 ```
 
@@ -270,8 +292,7 @@ python3 transaction-generator/publish_to_kafka.py <file> --dry-run | head # prin
 Reconciling a run against the generator's `.summary.json`:
 
 ```sh
-docker compose exec postgres psql -U transactions -d transactions \
-  -c "select currency, direction, count(*), sum(amount) from transactions group by 1, 2 order by 1, 2"
+scripts/psql.sh -c "select currency, direction, count(*), sum(amount) from transactions group by 1, 2 order by 1, 2"
 docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic bad-transactions
 ```
 

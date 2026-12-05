@@ -2,12 +2,17 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
+    # a run without them (tests, or DB_PASSWORD set) still starts.
+    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
   application:
     name: transaction-aggregation-api
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
     username: ${DB_USERNAME:transactions}
-    password: ${DB_PASSWORD:transactions}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
   mvc:
     problemdetails:
       enabled: true
@@ -48,4 +53,4 @@ management:
       percentiles-histogram:
         http.server.requests: true
       slo:
-        http.server.requests: 100ms,250ms,500ms,1s
+        http.server.requests: "100ms,250ms,500ms,1s"

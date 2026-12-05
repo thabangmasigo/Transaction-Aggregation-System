@@ -73,8 +73,27 @@ public record FileProperties(String instanceId, @NotBlank String consumerGroup, 
 	 * local emulator
 	 * @param pathStyleAccess {@code true} for most S3-compatible stores, which don't
 	 * support bucket host names
+	 * @param accessKeyId with {@code secretAccessKey}, the credentials to use; when
+	 * either is missing, the AWS SDK's default chain (environment, profile, container or
+	 * instance role) is used instead, which is preferable in AWS. Given as secrets, never
+	 * in plain configuration.
+	 * @param secretAccessKey see {@code accessKeyId}
 	 */
-	public record S3(@NotBlank String region, URI endpoint, @DefaultValue("false") boolean pathStyleAccess) {
+	public record S3(@NotBlank String region, URI endpoint, @DefaultValue("false") boolean pathStyleAccess,
+			String accessKeyId, String secretAccessKey) {
+
+		/** Whether both credentials are given. */
+		public boolean hasCredentials() {
+			return this.accessKeyId != null && !this.accessKeyId.isBlank() && this.secretAccessKey != null
+					&& !this.secretAccessKey.isBlank();
+		}
+
+		/** Keeps the secret out of logs and error messages. */
+		@Override
+		public String toString() {
+			return "S3[region=" + this.region + ", endpoint=" + this.endpoint + ", pathStyleAccess="
+					+ this.pathStyleAccess + ", credentials=" + (hasCredentials() ? "given" : "default chain") + "]";
+		}
 
 	}
 

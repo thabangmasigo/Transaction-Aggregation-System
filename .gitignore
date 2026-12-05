@@ -23,3 +23,6 @@
 hs_err_pid*
 replay_pid*
 /.idea/**
+
+# Real secret values (Docker Compose secrets); secrets.example/ shows what's needed.
+/secrets/

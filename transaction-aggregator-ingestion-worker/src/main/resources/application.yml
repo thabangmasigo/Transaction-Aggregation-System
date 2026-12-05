@@ -3,6 +3,10 @@ server:
   port: ${SERVER_PORT:8081}
 
 spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
+    # a run without them (tests, or DB_PASSWORD set) still starts.
+    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
   application:
     name: transaction-aggregator-ingestion-worker
   # File ingestion's tracking, in its own schema of the shared Postgres; only the worker uses it. Point DB_URL at a
@@ -10,7 +14,8 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
     username: ${DB_USERNAME:transactions}
-    password: ${DB_PASSWORD:transactions}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
     hikari:
       schema: file_ingestion
   flyway:
@@ -91,6 +96,8 @@ transaction-aggregator:
       # Empty for AWS; set for an S3-compatible store (the local emulator is http://localhost:9000).
       endpoint: ${S3_ENDPOINT:}
       path-style-access: ${S3_PATH_STYLE_ACCESS:false}
+      # access-key-id and secret-access-key come from secret files of those names (see spring.config.import); without
+      # them, the AWS SDK's default credentials chain is used.
   # Owned by this system: created and kept in line on startup (see TopicConfiguration). Replication defaults suit the
   # single local broker; production needs replicas >= 3 and min-in-sync-replicas 2.
   topics:

@@ -4,6 +4,8 @@ import java.io.InputStream;
 import java.util.Map;
 
 import com.transactionaggregation.ingestion.file.FileProperties;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -18,10 +20,10 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 
 /**
- * Files in S3, or an S3-compatible store when an endpoint is configured. Credentials come
- * from the AWS SDK's default chain (environment, profile, container or instance role).
- * Downloads ask S3 to validate the object's checksum, so a file corrupted in transit
- * fails instead of being ingested.
+ * Files in S3, or an S3-compatible store when an endpoint is configured. Credentials are
+ * the configured access key (from secrets) when given, otherwise the AWS SDK's default
+ * chain (environment, profile, container or instance role). Downloads ask S3 to validate
+ * the object's checksum, so a file corrupted in transit fails instead of being ingested.
  */
 @Component
 class S3FileStore implements FileStore, DisposableBean {
@@ -36,6 +38,10 @@ class S3FileStore implements FileStore, DisposableBean {
 			.forcePathStyle(config.pathStyleAccess());
 		if (config.endpoint() != null) {
 			builder.endpointOverride(config.endpoint());
+		}
+		if (config.hasCredentials()) {
+			builder.credentialsProvider(StaticCredentialsProvider
+				.create(AwsBasicCredentials.create(config.accessKeyId(), config.secretAccessKey())));
 		}
 		this.s3 = builder.build();
 	}

@@ -18,6 +18,25 @@ class FilePropertiesTests {
 			.isFalse();
 	}
 
+	@Test
+	void usesS3CredentialsOnlyWhenBothAreGiven() {
+		assertThat(s3("key", "secret").hasCredentials()).isTrue();
+		assertThat(s3("key", null).hasCredentials()).isFalse();
+		assertThat(s3(null, "secret").hasCredentials()).isFalse();
+		assertThat(s3(" ", "secret").hasCredentials()).isFalse();
+	}
+
+	@Test
+	void neverShowsTheS3SecretInText() {
+		assertThat(s3("key", "top-secret-value"))
+			.hasToString("S3[region=af-south-1, endpoint=null, pathStyleAccess=false, credentials=given]");
+		assertThat(s3(null, null).toString()).contains("credentials=default chain");
+	}
+
+	private static FileProperties.S3 s3(final String accessKeyId, final String secretAccessKey) {
+		return new FileProperties.S3("af-south-1", null, false, accessKeyId, secretAccessKey);
+	}
+
 	private static FileProperties.Leadership leadership(final Duration lease, final Duration renewInterval) {
 		return new FileProperties.Leadership(lease, renewInterval);
 	}
