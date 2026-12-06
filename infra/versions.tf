@@ -1,0 +1,52 @@
+terraform {
+  # 1.11+: write-only arguments, which keep the database password out of the state.
+  required_version = ">= 1.11"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
+    }
+  }
+}
+
+provider "aws" {
+  region = var.region
+
+  default_tags {
+    tags = {
+      Project   = var.name
+      ManagedBy = "terraform"
+    }
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+data "aws_availability_zones" "available" {
+  state = "available"
+  # Exclude Local Zones and Wavelength Zones.
+  filter {
+    name   = "opt-in-status"
+    values = ["opt-in-not-required"]
+  }
+}
+
+locals {
+  name       = var.name
+  account_id = data.aws_caller_identity.current.account_id
+  # Two AZs: the minimum for the ALB and MSK.
+  azs = slice(sort(data.aws_availability_zones.available.names), 0, 2)
+
+  # Service discovery (Cloud Map): the worker calls the API, and the collector scrapes both, by these names.
+  namespace    = "${var.name}.local"
+  api_dns      = "transaction-aggregation-api.${local.namespace}"
+  worker_dns   = "transaction-aggregator-ingestion-worker.${local.namespace}"
+  db_name      = "transactions"
+  db_username  = "transactions"
+  worker_group = "transaction-aggregator-ingestion-worker"
+}

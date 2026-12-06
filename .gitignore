@@ -26,3 +26,9 @@ replay_pid*
 
 # Real secret values (Docker Compose secrets); secrets.example/ shows what's needed.
 /secrets/
+
+# Terraform (infra/): local state and settings stay out of git; the provider lock file is committed.
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+infra/terraform.tfvars

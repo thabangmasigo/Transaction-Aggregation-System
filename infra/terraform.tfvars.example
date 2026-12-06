@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# Your public IP (e.g. from `curl -s https://checkip.amazonaws.com`), as a /32.
+allowed_cidrs = ["203.0.113.7/32"]
+
+# Alerts and budget warnings. Confirm the SNS subscription email AWS sends.
+alert_email = "you@example.com"
+
+# region             = "us-east-1"
+# monthly_budget_usd = 100
+
+# Amazon Managed Grafana needs IAM Identity Center enabled first. Your Identity Center user id makes you an admin:
+# grafana_admin_user_ids = ["90677xxxxx-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"]
+# enable_managed_grafana = false
