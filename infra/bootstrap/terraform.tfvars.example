@@ -1,5 +1,6 @@
 # Copy to terraform.tfvars (git-ignored).
-github_repository = "your-github-user/Transaction-Aggregation-System"
+# From `curl -s https://api.github.com/repos/<owner>/<repo>/actions/oidc/customization/sub` (sub_claim_prefix).
+github_oidc_sub_prefix = "repo:thabangmasigo@342694179/Transaction-Aggregation-System@1419841145"
 
 # region = "us-east-1"   # same as the stack
 # create_github_oidc_provider = false   # if the account already has token.actions.githubusercontent.com

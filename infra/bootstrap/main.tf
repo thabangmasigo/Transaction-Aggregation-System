@@ -35,9 +35,19 @@ variable "name" {
   default     = "transaction-aggregation"
 }
 
-variable "github_repository" {
-  description = "owner/name of the GitHub repository whose main branch may push images."
+variable "github_oidc_sub_prefix" {
+  description = <<-EOT
+    The repository's OIDC subject prefix, as GitHub reports it in `sub_claim_prefix` from
+    `curl -s https://api.github.com/repos/<owner>/<repo>/actions/oidc/customization/sub`. Newer repositories use
+    immutable subjects, repo:<owner>@<owner id>/<repo>@<repo id>; older ones repo:<owner>/<repo>. Only that
+    repository's main branch may push images.
+  EOT
   type        = string
+
+  validation {
+    condition     = startswith(var.github_oidc_sub_prefix, "repo:")
+    error_message = "Starts with repo:, e.g. repo:octo@123/my-repo@456."
+  }
 }
 
 variable "create_github_oidc_provider" {
@@ -104,7 +114,7 @@ resource "aws_iam_role" "github_images" {
       Condition = {
         StringEquals = {
           "${local.oidc_url}:aud" = "sts.amazonaws.com"
-          "${local.oidc_url}:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+          "${local.oidc_url}:sub" = "${var.github_oidc_sub_prefix}:ref:refs/heads/main"
         }
       }
     }]

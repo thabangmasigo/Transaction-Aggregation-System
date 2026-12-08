@@ -96,9 +96,15 @@ Once:
    `enable_managed_grafana = false`).
 3. Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored) in `infra/bootstrap/` and `infra/`, and fill
    them in.
-4. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`, then add its outputs
+4. In `infra/bootstrap/terraform.tfvars`, set `github_oidc_sub_prefix` to the repository's `sub_claim_prefix` from
+   `curl -s https://api.github.com/repos/<owner>/<repo>/actions/oidc/customization/sub` (newer repositories use
+   immutable subjects with owner and repository ids).
+5. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`, then add its outputs
    (`AWS_ROLE_ARN`, `AWS_REGION`) as repository variables in GitHub (Settings > Secrets and variables > Actions >
    Variables).
+
+If the images workflow fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", the token's subject
+doesn't match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above.
 
 Each deploy:
 
