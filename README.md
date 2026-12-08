@@ -81,15 +81,40 @@ month** (us-east-1), mostly MSK, so deploy it for demos and tests and tear it do
 | Logs | CloudWatch Logs, 7 days |
 | Cost | AWS Budget emails at 50%, 80% and 100% of `monthly_budget_usd` |
 
-Before the first deploy:
+Three Terraform roots, each a plain `terraform apply`, plus a GitHub Actions workflow that builds the images:
+
+| | What | When |
+|---|---|---|
+| `infra/bootstrap/` | Image repositories (ECR) and the role GitHub Actions uses to push to them (OIDC, no stored keys) | Once; kept when the stack is torn down |
+| `.github/workflows/images.yml` | Tests both services, builds their ARM64 images and pushes them tagged with the commit SHA | On every push to `main` that touches a service, or run by hand |
+| `infra/` | The stack: everything in the table above | Per deploy, with the images' SHA |
+| `infra/grafana/` | Grafana's data sources and the dashboard (Grafana provider) | After the stack |
+
+Once:
 1. Install Terraform 1.11+ and the AWS CLI, and sign in (`aws configure` or `aws sso login`).
 2. For Grafana, enable **IAM Identity Center** in the AWS console and create a user for yourself (or set
    `enable_managed_grafana = false`).
-3. Copy `infra/terraform.tfvars.example` to `infra/terraform.tfvars` (git-ignored) and set your IP and email.
+3. Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored) in `infra/bootstrap/` and `infra/`, and fill
+   them in.
+4. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`, then add its outputs
+   (`AWS_ROLE_ARN`, `AWS_REGION`) as repository variables in GitHub (Settings > Secrets and variables > Actions >
+   Variables).
+
+Each deploy:
 
 ```sh
-scripts/aws-deploy.sh      # ECR, images (linux/arm64), the rest of the stack (MSK takes ~30 min the first time)
-scripts/aws-teardown.sh    # removes it all
+# Push to main, or run the "images" workflow; its summary shows the SHA to deploy.
+terraform -chdir=infra init
+terraform -chdir=infra apply -var image_tag=<sha>     # MSK takes ~30 min the first time
+terraform -chdir=infra/grafana init
+terraform -chdir=infra/grafana apply
+```
+
+Tear down (the images stay in ECR):
+
+```sh
+terraform -chdir=infra/grafana destroy
+terraform -chdir=infra destroy -var image_tag=<sha>
 ```
 
 Then confirm the SNS subscription email, and call the API at the `api_url` output. Input files go in the

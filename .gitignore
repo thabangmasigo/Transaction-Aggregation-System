@@ -28,7 +28,7 @@ replay_pid*
 /secrets/
 
 # Terraform (infra/): local state and settings stay out of git; the provider lock file is committed.
-infra/.terraform/
+infra/**/.terraform/
 *.tfstate
 *.tfstate.*
-infra/terraform.tfvars
+infra/**/terraform.tfvars

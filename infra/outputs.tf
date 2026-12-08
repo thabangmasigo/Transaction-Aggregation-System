@@ -7,10 +7,6 @@ output "api_url" {
   value       = "http://${aws_lb.api.dns_name}"
 }
 
-output "ecr_repositories" {
-  value = local.ecr
-}
-
 output "files_bucket" {
   description = "Upload input files here; bad-transactions files are written under bad-transactions/."
   value       = aws_s3_bucket.files.bucket
@@ -32,10 +28,8 @@ output "grafana_url" {
   value = var.enable_managed_grafana ? "https://${aws_grafana_workspace.this[0].endpoint}" : null
 }
 
-output "grafana_workspace_id" {
-  value = var.enable_managed_grafana ? aws_grafana_workspace.this[0].id : null
-}
-
-output "grafana_setup_service_account_id" {
-  value = var.enable_managed_grafana ? aws_grafana_workspace_service_account.setup[0].service_account_id : null
+output "grafana_token" {
+  description = "For grafana/; read from this state, never shown."
+  value       = var.enable_managed_grafana ? aws_grafana_workspace_service_account_token.terraform[0].key : null
+  sensitive   = true
 }

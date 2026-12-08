@@ -21,9 +21,8 @@ variable "alert_email" {
 }
 
 variable "image_tag" {
-  description = "Tag of the API and worker images in ECR (scripts/aws-deploy.sh sets it)."
+  description = "Tag of the API and worker images in ECR: the commit SHA the images workflow built (its run summary shows it)."
   type        = string
-  default     = "latest"
 }
 
 variable "api_min_tasks" {

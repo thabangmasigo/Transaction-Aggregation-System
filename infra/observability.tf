@@ -228,12 +228,26 @@ resource "aws_grafana_workspace" "this" {
   grafana_version          = var.grafana_version
 }
 
-# For scripts/aws-grafana-setup.sh, which adds the data sources and the dashboard with a short-lived token.
-resource "aws_grafana_workspace_service_account" "setup" {
+# Lets grafana/ (its own Terraform root) add the data sources and the dashboard through Grafana's API. A token lasts
+# at most 30 days, so a new one replaces it on the first apply after 25. It's kept in this root's local state.
+resource "aws_grafana_workspace_service_account" "terraform" {
   count        = var.enable_managed_grafana ? 1 : 0
-  name         = "setup"
+  name         = "terraform"
   grafana_role = "ADMIN"
   workspace_id = aws_grafana_workspace.this[0].id
+}
+
+resource "time_rotating" "grafana_token" {
+  count         = var.enable_managed_grafana ? 1 : 0
+  rotation_days = 25
+}
+
+resource "aws_grafana_workspace_service_account_token" "terraform" {
+  count              = var.enable_managed_grafana ? 1 : 0
+  name               = "terraform-${time_rotating.grafana_token[0].unix}"
+  service_account_id = aws_grafana_workspace_service_account.terraform[0].service_account_id
+  workspace_id       = aws_grafana_workspace.this[0].id
+  seconds_to_live    = 30 * 24 * 3600
 }
 
 resource "aws_grafana_role_association" "admins" {

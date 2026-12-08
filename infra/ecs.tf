@@ -1,29 +1,10 @@
 # The API and the ingestion worker on ECS Fargate (ARM64), with autoscaling. The API sits behind the load balancer;
 # the worker has no ingress.
 
-resource "aws_ecr_repository" "service" {
-  for_each             = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker"])
-  name                 = "${local.name}/${each.key}"
-  image_tag_mutability = "MUTABLE"
-  # Images are rebuilt from source, so `terraform destroy` may delete them.
-  force_delete = true
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-}
-
-resource "aws_ecr_lifecycle_policy" "service" {
-  for_each   = aws_ecr_repository.service
-  repository = each.value.name
-  policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Keep the last 5 images"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 5 }
-      action       = { type = "expire" }
-    }]
-  })
+# The image repositories belong to bootstrap/, so images outlive this stack; CI pushes to them.
+data "aws_ecr_repository" "service" {
+  for_each = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker"])
+  name     = "${local.name}/${each.key}"
 }
 
 resource "aws_ecs_cluster" "this" {
@@ -183,7 +164,7 @@ resource "aws_lb_listener" "http" {
 # --- Task definitions ---
 
 locals {
-  ecr = { for key, repo in aws_ecr_repository.service : key => repo.repository_url }
+  ecr = { for key, repo in data.aws_ecr_repository.service : key => repo.repository_url }
 
   db_environment = [
     { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}" },
