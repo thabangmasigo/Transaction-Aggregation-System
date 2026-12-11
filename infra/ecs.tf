@@ -198,7 +198,7 @@ resource "aws_ecs_task_definition" "api" {
 
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${local.ecr["transaction-aggregation-api"]}:${var.image_tag}"
+    image     = "${local.ecr["transaction-aggregation-api"]}:${var.api_image_tag}"
     essential = true
     portMappings = [
       { containerPort = 8080, protocol = "tcp" },
@@ -233,7 +233,7 @@ resource "aws_ecs_task_definition" "worker" {
 
   container_definitions = jsonencode([{
     name      = "worker"
-    image     = "${local.ecr["transaction-aggregator-ingestion-worker"]}:${var.image_tag}"
+    image     = "${local.ecr["transaction-aggregator-ingestion-worker"]}:${var.worker_image_tag}"
     essential = true
     portMappings = [
       { containerPort = 8081, protocol = "tcp" },

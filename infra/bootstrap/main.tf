@@ -149,10 +149,98 @@ resource "aws_iam_role_policy" "github_images" {
   })
 }
 
+# --- Terraform in GitHub Actions: state, and the role the terraform workflow runs as ---
+
+# State for the stack (../) and grafana (../grafana), and the saved plans the apply job applies. Private and
+# encrypted: plans and state can hold secrets (the Grafana token), so they never go to workflow artifacts, which
+# are downloadable from a public repository.
+resource "aws_s3_bucket" "state" {
+  bucket = "${var.name}-tfstate-${data.aws_caller_identity.current.account_id}"
+}
+
+resource "aws_s3_bucket_versioning" "state" {
+  bucket = aws_s3_bucket.state.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "state" {
+  bucket                  = aws_s3_bucket.state.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+
+  rule {
+    id     = "saved-plans"
+    status = "Enabled"
+    filter {
+      prefix = "plans/"
+    }
+    expiration {
+      days = 7
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
+  rule {
+    id     = "old-state-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+}
+
+# The plan job runs on main without an environment; the apply job runs in the "aws" environment, which needs a
+# reviewer's approval. Administrator access, because the stack creates IAM roles, networking, MSK, RDS and more (a
+# PoC trade-off; production would scope this down and add a permissions boundary).
+resource "aws_iam_role" "github_terraform" {
+  name = "${var.name}-github-terraform"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = local.oidc_provider_arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "${local.oidc_url}:aud" = "sts.amazonaws.com"
+          "${local.oidc_url}:sub" = [
+            "${var.github_oidc_sub_prefix}:ref:refs/heads/main",
+            "${var.github_oidc_sub_prefix}:environment:aws",
+          ]
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_terraform" {
+  role       = aws_iam_role.github_terraform.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
 # --- For the GitHub repository's Actions variables ---
 
 output "AWS_ROLE_ARN" {
   value = aws_iam_role.github_images.arn
+}
+
+output "AWS_TERRAFORM_ROLE_ARN" {
+  value = aws_iam_role.github_terraform.arn
+}
+
+output "TF_STATE_BUCKET" {
+  value = aws_s3_bucket.state.bucket
 }
 
 output "AWS_REGION" {

@@ -2,6 +2,15 @@ terraform {
   # 1.11+: write-only arguments, which keep the database password out of the state.
   required_version = ">= 1.11"
 
+  # The bucket and region are given at init, e.g.
+  #   terraform init -backend-config=bucket=<TF_STATE_BUCKET> -backend-config=region=<region>
+  # (the bootstrap outputs). The terraform workflow does this; so can a local run.
+  backend "s3" {
+    key          = "stack/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"

@@ -2,6 +2,15 @@ output "region" {
   value = var.region
 }
 
+# The deployed images; the terraform workflow keeps them when no other tag is given.
+output "api_image_tag" {
+  value = var.api_image_tag
+}
+
+output "worker_image_tag" {
+  value = var.worker_image_tag
+}
+
 output "api_url" {
   description = "The API, through the load balancer."
   value       = "http://${aws_lb.api.dns_name}"

@@ -1,4 +1,6 @@
-# Copy to terraform.tfvars (git-ignored) and fill in. image_tag is given per deploy: -var image_tag=<commit sha>.
+# Only for running Terraform locally; the terraform workflow takes these from GitHub variables and secrets.
+# Copy to terraform.tfvars (git-ignored). image tags are given per run:
+# -var api_image_tag=<sha> -var worker_image_tag=<sha>.
 
 # Your public IP (e.g. from `curl -s https://checkip.amazonaws.com`), as a /32.
 allowed_cidrs = ["203.0.113.7/32"]

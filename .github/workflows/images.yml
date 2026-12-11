@@ -1,5 +1,7 @@
-# Tests both services, then builds their ARM64 images and pushes them to ECR, tagged with the commit SHA. Deploying
-# is separate: terraform -chdir=infra apply -var image_tag=<sha> (see "Deploying to AWS" in the README).
+# Tests, builds and pushes (to ECR, as ARM64, tagged with the commit SHA) only the services whose files changed: a
+# service's own folder, or config/ (shared style rules) and this workflow, which count for both. Run by hand, it
+# does both. Deploying is separate: the terraform workflow, run by hand with the tag (see "Deploying to AWS" in the
+# README).
 #
 # Needs the repository variables AWS_ROLE_ARN and AWS_REGION (and ECR_REPOSITORY_PREFIX if not the default), from
 # the infra/bootstrap outputs. The role is assumable only from this repository's main branch.
@@ -23,11 +25,39 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.changes.outputs.services }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          both='["transaction-aggregation-api","transaction-aggregator-ingestion-worker"]'
+          # Run by hand, or the previous commit isn't known (new branch, force push): both.
+          if [ "$EVENT" != push ] || ! files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null); then
+            echo "services=$both" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"; echo "$files"
+          shared=$(echo "$files" | grep -cE '^(config/|\.github/workflows/images\.yml$)' || true)
+          services=$(for service in transaction-aggregation-api transaction-aggregator-ingestion-worker; do
+            if [ "$shared" -gt 0 ] || echo "$files" | grep -q "^$service/"; then echo "$service"; fi
+          done | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [transaction-aggregation-api, transaction-aggregator-ingestion-worker]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.3.0
@@ -39,16 +69,15 @@ jobs:
       - run: ./mvnw -B verify
         working-directory: ${{ matrix.service }}
 
-  # Both images are always built, so every deployable SHA has both.
   push:
-    needs: test
+    needs: [changes, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     strategy:
       matrix:
-        service: [transaction-aggregation-api, transaction-aggregator-ingestion-worker]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: aws-actions/configure-aws-credentials@v6.3.2
@@ -72,16 +101,16 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   summary:
-    needs: push
+    needs: [changes, push]
     runs-on: ubuntu-latest
     steps:
-      - run: |
+      - env:
+          SERVICES: ${{ needs.changes.outputs.services }}
+        run: |
           {
-            echo "### Images pushed"
+            echo "### Images pushed, tag \`$GITHUB_SHA\`"
             echo
-            echo "Deploy them with:"
+            echo "$SERVICES" | python3 -c 'import json, sys; print("\n".join("- " + s for s in json.load(sys.stdin)))'
             echo
-            echo '```sh'
-            echo "terraform -chdir=infra apply -var image_tag=${{ github.sha }}"
-            echo '```'
+            echo "To deploy: Actions > terraform > Run workflow, with this tag for the services above."
           } >> "$GITHUB_STEP_SUMMARY"

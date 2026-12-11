@@ -13,15 +13,24 @@ variable "name" {
 variable "allowed_cidrs" {
   description = "Who may call the API through the load balancer, e.g. [\"203.0.113.7/32\"] for your own IP. The API has no authentication and the listener is plain HTTP, so keep this narrow."
   type        = list(string)
+  # Kept out of plan output, which is public in a public repository's workflow runs.
+  sensitive = true
 }
 
 variable "alert_email" {
   description = "Receives alerts (via SNS; confirm the subscription email) and budget warnings."
   type        = string
+  sensitive   = true
 }
 
-variable "image_tag" {
-  description = "Tag of the API and worker images in ECR: the commit SHA the images workflow built (its run summary shows it)."
+# Each service is built only when it changes, so each has its own tag: the commit SHA it was built from.
+variable "api_image_tag" {
+  description = "Tag of the API image in ECR."
+  type        = string
+}
+
+variable "worker_image_tag" {
+  description = "Tag of the ingestion worker image in ECR."
   type        = string
 }
 

@@ -81,47 +81,52 @@ month** (us-east-1), mostly MSK, so deploy it for demos and tests and tear it do
 | Logs | CloudWatch Logs, 7 days |
 | Cost | AWS Budget emails at 50%, 80% and 100% of `monthly_budget_usd` |
 
-Three Terraform roots, each a plain `terraform apply`, plus a GitHub Actions workflow that builds the images:
+Two GitHub Actions workflows do the work; you apply only the bootstrap, once, locally:
 
 | | What | When |
 |---|---|---|
-| `infra/bootstrap/` | Image repositories (ECR) and the role GitHub Actions uses to push to them (OIDC, no stored keys) | Once; kept when the stack is torn down |
-| `.github/workflows/images.yml` | Tests both services, builds their ARM64 images and pushes them tagged with the commit SHA | On every push to `main` that touches a service, or run by hand |
-| `infra/` | The stack: everything in the table above | Per deploy, with the images' SHA |
-| `infra/grafana/` | Grafana's data sources and the dashboard (Grafana provider) | After the stack |
+| `infra/bootstrap/` | Image repositories (ECR), the Terraform state bucket, and the two roles GitHub Actions assumes (OIDC, no stored keys) | Once, locally; kept when the stack is torn down |
+| `images` workflow | Tests, builds (ARM64) and pushes only the services that changed, tagged with the commit SHA | Push to `main` touching a service's folder (or `config/`, which counts for both), or by hand (both) |
+| `terraform` workflow | Deploys only what changed (below) | Push to `main` touching `infra/` or the deployed parts of `observability/`, or by hand (everything) |
+
+What the terraform workflow runs for each change:
+
+| Changed | Runs |
+|---|---|
+| `infra/` (stack), `observability/prometheus/alerts.yml` (alert rules, deployed to Managed Prometheus) | Plan, your approval, apply that exact plan, then Grafana |
+| `infra/grafana/`, `observability/grafana/dashboards/` | Grafana only (data sources, dashboards), no approval |
+| `infra/bootstrap/`, the rest of `observability/` (local-only Prometheus, Alertmanager, blackbox config) | Nothing |
 
 Once:
 1. Install Terraform 1.11+ and the AWS CLI, and sign in (`aws configure` or `aws sso login`).
-2. For Grafana, enable **IAM Identity Center** in the AWS console and create a user for yourself (or set
-   `enable_managed_grafana = false`).
-3. Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored) in `infra/bootstrap/` and `infra/`, and fill
-   them in.
-4. In `infra/bootstrap/terraform.tfvars`, set `github_oidc_sub_prefix` to the repository's `sub_claim_prefix` from
+2. For Grafana, enable **IAM Identity Center** in the AWS console and create a user for yourself (or set the
+   repository variable `ENABLE_MANAGED_GRAFANA` to `false`). Check that your region offers MSK, Amazon Managed
+   Service for Prometheus and Amazon Managed Grafana.
+3. In `infra/bootstrap/terraform.tfvars` (git-ignored; see the `.example`), set `region` and
+   `github_oidc_sub_prefix`: the repository's `sub_claim_prefix` from
    `curl -s https://api.github.com/repos/<owner>/<repo>/actions/oidc/customization/sub` (newer repositories use
    immutable subjects with owner and repository ids).
-5. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`, then add its outputs
-   (`AWS_ROLE_ARN`, `AWS_REGION`) as repository variables in GitHub (Settings > Secrets and variables > Actions >
-   Variables).
+4. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`.
+5. In GitHub, Settings > Environments: create **`aws`**, add yourself as a required reviewer, and limit its
+   deployment branches to `main`.
+6. Settings > Secrets and variables > Actions:
+   - variables: `AWS_REGION`, `AWS_ROLE_ARN`, `AWS_TERRAFORM_ROLE_ARN`, `TF_STATE_BUCKET` (bootstrap outputs);
+     optionally `GRAFANA_ADMIN_USER_IDS` (JSON list of Identity Center user ids) and `ENABLE_MANAGED_GRAFANA`;
+   - secrets: `ALLOWED_CIDRS` (JSON list, e.g. `["203.0.113.7/32"]`, your IP) and `ALERT_EMAIL`. They're secrets,
+     and marked sensitive in Terraform, so the public run logs and plans don't show them.
 
-If the images workflow fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", the token's subject
-doesn't match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above.
+If a workflow fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", the token's subject doesn't
+match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above, and check the run is on `main`.
 
-Each deploy:
+Deploy new images: Actions > **terraform** > Run workflow (`apply`), with the API and/or worker image tag from the
+images run's summary. An empty tag keeps the deployed image, or on the first deploy takes the newest one. Images
+don't deploy by themselves. The run summary shows the plan; approve the **apply** job to apply it. MSK takes ~30
+minutes the first time.
 
-```sh
-# Push to main, or run the "images" workflow; its summary shows the SHA to deploy.
-terraform -chdir=infra init
-terraform -chdir=infra apply -var image_tag=<sha>     # MSK takes ~30 min the first time
-terraform -chdir=infra/grafana init
-terraform -chdir=infra/grafana apply
-```
+Tear down (the images and bootstrap stay): Actions > **terraform** > Run workflow with `destroy`, then approve.
 
-Tear down (the images stay in ECR):
-
-```sh
-terraform -chdir=infra/grafana destroy
-terraform -chdir=infra destroy -var image_tag=<sha>
-```
+State is in the bootstrap's S3 bucket, so local runs work too:
+`terraform -chdir=infra init -backend-config=bucket=<TF_STATE_BUCKET> -backend-config=region=<region>`.
 
 Then confirm the SNS subscription email, and call the API at the `api_url` output. Input files go in the
 `files_bucket` output, announced by a file event with their `s3://` location. MSK is only reachable inside the VPC,

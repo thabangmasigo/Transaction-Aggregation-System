@@ -114,9 +114,10 @@ resource "aws_security_group" "msk" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb_http" {
-  for_each          = toset(var.allowed_cidrs)
+  # By position: the CIDRs are sensitive, so they can't be for_each keys. Only how many there are is shown.
+  count             = nonsensitive(length(var.allowed_cidrs))
   security_group_id = aws_security_group.alb.id
-  cidr_ipv4         = each.value
+  cidr_ipv4         = var.allowed_cidrs[count.index]
   from_port         = 80
   to_port           = 80
   ip_protocol       = "tcp"

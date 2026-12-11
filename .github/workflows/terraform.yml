@@ -1,0 +1,242 @@
+# Deploys what changed, on pushes to main:
+#   the stack (infra/, plus the alert rules in observability/prometheus/alerts.yml, which it deploys):
+#     plan, a reviewer's approval (the "aws" environment), then exactly that plan is applied, then Grafana;
+#   Grafana only (infra/grafana/, observability/grafana/dashboards/): data sources and dashboards, no approval.
+# infra/bootstrap is applied locally; the rest of observability/ is local-only configuration.
+# Run by hand from the Actions tab, it does both: to deploy new images, or to tear everything down.
+#
+# Image tags, per service: the one given, else the one deployed, else (first deploy) the newest in ECR.
+#
+# Repository settings (see "Deploying to AWS" in the README):
+#   variables AWS_REGION, AWS_TERRAFORM_ROLE_ARN, TF_STATE_BUCKET; optional GRAFANA_ADMIN_USER_IDS (JSON list),
+#             ENABLE_MANAGED_GRAFANA ("false" to skip Grafana), ECR_REPOSITORY_PREFIX
+#   secrets   ALLOWED_CIDRS (JSON list, e.g. ["203.0.113.7/32"]), ALERT_EMAIL
+name: terraform
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/**
+      - "!infra/bootstrap/**"
+      - observability/prometheus/alerts.yml
+      - observability/grafana/dashboards/**
+  workflow_dispatch:
+    inputs:
+      action:
+        description: apply, or destroy everything but bootstrap
+        type: choice
+        options: [apply, destroy]
+        default: apply
+      api_image_tag:
+        description: API image tag (commit SHA); empty keeps the deployed one
+        type: string
+        required: false
+      worker_image_tag:
+        description: Worker image tag (commit SHA); empty keeps the deployed one
+        type: string
+        required: false
+
+# One run at a time; a queued run waits rather than cancelling one that may be applying.
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_VERSION: 1.12.2
+  ACTION: ${{ inputs.action || 'apply' }}
+  TF_VAR_region: ${{ vars.AWS_REGION }}
+  TF_VAR_state_bucket: ${{ vars.TF_STATE_BUCKET }}
+  TF_VAR_allowed_cidrs: ${{ secrets.ALLOWED_CIDRS }}
+  TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+  TF_VAR_grafana_admin_user_ids: ${{ vars.GRAFANA_ADMIN_USER_IDS || '[]' }}
+  TF_VAR_enable_managed_grafana: ${{ vars.ENABLE_MANAGED_GRAFANA || 'true' }}
+  # Saved plans go to the private state bucket, not to workflow artifacts: they can contain secrets, and artifacts
+  # of a public repository can be downloaded by anyone.
+  PLAN_S3: s3://${{ vars.TF_STATE_BUCKET }}/plans/${{ github.run_id }}/tfplan
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      stack: ${{ steps.changes.outputs.stack }}
+      grafana: ${{ steps.changes.outputs.grafana }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Run by hand, or the previous commit isn't known (new branch, force push): everything.
+          if [ "$EVENT" != push ] || ! files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null); then
+            { echo "stack=true"; echo "grafana=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"; echo "$files"
+          matches() { if echo "$files" | grep -qE "$1"; then echo true; else echo false; fi; }
+          stack=$(echo "$files" | grep -vE '^infra/(bootstrap|grafana)/' \
+            | grep -qE '^(infra/|observability/prometheus/alerts\.yml$)' && echo true || echo false)
+          grafana=$(matches '^(infra/grafana/|observability/grafana/dashboards/)')
+          echo "stack: $stack, grafana: $grafana"
+          { echo "stack=$stack"; echo "grafana=$grafana"; } >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        run: terraform -chdir=infra init -backend-config="bucket=$TF_VAR_state_bucket" -backend-config="region=$TF_VAR_region"
+
+      - name: Image tags
+        id: tag
+        env:
+          API_INPUT: ${{ inputs.api_image_tag }}
+          WORKER_INPUT: ${{ inputs.worker_image_tag }}
+          PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'transaction-aggregation' }}
+        run: |
+          # $1: output name, $2: the tag given, $3: ECR repository.
+          resolve() {
+            tag="$2"
+            if [ -z "$tag" ]; then tag=$(terraform -chdir=infra output -raw "$1" 2>/dev/null || true); fi
+            if [ -z "$tag" ] && [ "$ACTION" = destroy ]; then tag=unused; fi
+            if [ -z "$tag" ]; then
+              # First deploy: the newest image the images workflow pushed.
+              tag=$(aws ecr describe-images --repository-name "$PREFIX/$3" \
+                --query 'sort_by(imageDetails, &imagePushedAt)[-1].imageTags[0]' --output text)
+            fi
+            if [ -z "$tag" ] || [ "$tag" = None ]; then
+              echo "::error::No $1 given, none deployed, and no image in $PREFIX/$3. Run the images workflow first."
+              exit 1
+            fi
+            echo "$1: $tag"
+            echo "$1=$tag" >> "$GITHUB_OUTPUT"
+          }
+          resolve api_image_tag "$API_INPUT" transaction-aggregation-api
+          resolve worker_image_tag "$WORKER_INPUT" transaction-aggregator-ingestion-worker
+
+      - name: Plan
+        id: plan
+        env:
+          API_TAG: ${{ steps.tag.outputs.api_image_tag }}
+          WORKER_TAG: ${{ steps.tag.outputs.worker_image_tag }}
+        run: |
+          destroy=""
+          if [ "$ACTION" = destroy ]; then destroy=-destroy; fi
+          set +e
+          terraform -chdir=infra plan $destroy -detailed-exitcode -out=tfplan \
+            -var "api_image_tag=$API_TAG" -var "worker_image_tag=$WORKER_TAG"
+          code=$?
+          set -e
+          # 0: no changes, 2: changes, anything else: failed.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit "$code"; fi
+          if [ "$code" -eq 2 ]; then echo "changes=true"; else echo "changes=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        env:
+          API_TAG: ${{ steps.tag.outputs.api_image_tag }}
+          WORKER_TAG: ${{ steps.tag.outputs.worker_image_tag }}
+          CHANGES: ${{ steps.plan.outputs.changes }}
+        run: |
+          {
+            echo "### terraform $ACTION: API \`$API_TAG\`, worker \`$WORKER_TAG\`"
+            echo
+            if [ "$CHANGES" = true ]; then
+              echo "Approve the **apply** job to apply this plan. Sensitive values are hidden."
+            else
+              echo "No changes to the stack."
+            fi
+            echo
+            echo '<details><summary>Plan</summary>'
+            echo
+            echo '```'
+            terraform -chdir=infra show -no-color tfplan | tail -c 60000
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save plan
+        if: steps.plan.outputs.changes == 'true'
+        run: aws s3 cp infra/tfplan "$PLAN_S3" --sse AES256
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    # Waits here for a reviewer's approval.
+    environment: aws
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        run: terraform -chdir=infra init -backend-config="bucket=$TF_VAR_state_bucket" -backend-config="region=$TF_VAR_region"
+      - name: Fetch the approved plan
+        run: aws s3 cp "$PLAN_S3" infra/tfplan
+
+      # Grafana's content lives in the workspace the stack is about to delete.
+      - name: Remove Grafana content
+        if: env.ACTION == 'destroy' && vars.ENABLE_MANAGED_GRAFANA != 'false'
+        run: |
+          terraform -chdir=infra/grafana init -backend-config="bucket=$TF_VAR_state_bucket" -backend-config="region=$TF_VAR_region"
+          terraform -chdir=infra/grafana destroy -auto-approve
+
+      # Exactly the plan that was approved; Terraform refuses it if the state changed since.
+      - name: Apply
+        run: terraform -chdir=infra apply tfplan
+
+      - name: Delete the saved plan
+        if: always()
+        run: aws s3 rm "$PLAN_S3" || true
+
+  # Data sources and dashboards: when they changed, or after the stack was applied (the workspace or its token may be
+  # new). Not when the stack's plan or apply failed or wasn't approved.
+  grafana:
+    needs: [changes, plan, apply]
+    if: >-
+      always() && needs.changes.result == 'success'
+      && (inputs.action || 'apply') == 'apply' && vars.ENABLE_MANAGED_GRAFANA != 'false'
+      && (needs.plan.result == 'success' || needs.plan.result == 'skipped')
+      && (needs.apply.result == 'success' || needs.apply.result == 'skipped')
+      && (needs.changes.outputs.grafana == 'true' || needs.apply.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        run: terraform -chdir=infra/grafana init -backend-config="bucket=$TF_VAR_state_bucket" -backend-config="region=$TF_VAR_region"
+      - name: Apply
+        run: terraform -chdir=infra/grafana apply -auto-approve

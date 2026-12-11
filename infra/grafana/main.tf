@@ -5,6 +5,13 @@
 terraform {
   required_version = ">= 1.11"
 
+  # Same bucket as the stack, given at init (-backend-config=bucket=... -backend-config=region=...).
+  backend "s3" {
+    key          = "grafana/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     grafana = {
       source  = "grafana/grafana"
@@ -13,11 +20,22 @@ terraform {
   }
 }
 
-# The stack's outputs, from its local state.
+variable "state_bucket" {
+  description = "The Terraform state bucket (bootstrap output TF_STATE_BUCKET)."
+  type        = string
+}
+
+variable "region" {
+  type = string
+}
+
+# The stack's outputs, from its state.
 data "terraform_remote_state" "stack" {
-  backend = "local"
+  backend = "s3"
   config = {
-    path = "${path.module}/../terraform.tfstate"
+    bucket = var.state_bucket
+    key    = "stack/terraform.tfstate"
+    region = var.region
   }
 }
 

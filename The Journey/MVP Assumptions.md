@@ -148,8 +148,15 @@ in the Terraform state); the worker reaches S3 through its task role, with no ac
 Terraform (30 days, replaced after 25) is in the stack's local, git-ignored state.
 6. Always on, the stack costs roughly $170-180/month (MSK being the largest part), so it is meant to be deployed for
 demos and tests and torn down afterwards; an AWS Budget emails at 50%, 80% and 100% of monthly_budget_usd.
-7. CI builds, Terraform deploys: GitHub Actions tests the services and pushes ARM64 images tagged with the commit SHA,
-using a role that only this repository's main branch can assume (OIDC). Deploying is `terraform apply` with that SHA.
-The image repositories live in their own root (infra/bootstrap) so images outlive the stack, and Grafana's content in
-another (infra/grafana), since its provider can't be configured from a workspace the same apply creates. State is
-local; a team would move it to an S3 backend.
+7. CI builds, Terraform deploys, both in GitHub Actions, each only for what changed: the images workflow tests and
+pushes only the services whose folders changed (ARM64, tagged with the commit SHA), so each service has its own
+image tag in the stack. The terraform workflow plans, waits for a reviewer's approval (the "aws" environment) and
+applies exactly the approved plan when infra/ or the alert rules change, and updates only Grafana (no approval) when
+only dashboards change. New images are deployed deliberately, by running it with their tags. Roles are
+assumed through OIDC (no stored keys), only from this repository's main branch or the aws environment. The terraform
+role has administrator access (the stack creates IAM roles, networking, MSK, RDS); production would scope it down.
+State and saved plans are in a private S3 bucket, never workflow artifacts, which anyone can download from a public
+repository; the email and allowed IPs are secrets and sensitive in Terraform, so public plans hide them. The
+bootstrap (image repositories, state bucket, roles) is applied locally once and keeps local state: it's what lets
+CI in at all. Grafana's content is a separate root, since its provider can't be configured from a workspace the
+same apply creates.
