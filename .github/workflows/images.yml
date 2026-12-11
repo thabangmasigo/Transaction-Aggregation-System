@@ -1,10 +1,15 @@
-# Tests, builds and pushes (to ECR, as ARM64, tagged with the commit SHA) only the services whose files changed: a
-# service's own folder, or config/ (shared style rules) and this workflow, which count for both. Run by hand, it
-# does both. Deploying is separate: the terraform workflow, run by hand with the tag (see "Deploying to AWS" in the
-# README).
+# Builds the services' images and ties each set to a release tag (see "Deploying to AWS" in the README):
+#
+#   PR to main   tests the changed services, builds both images as v<next>-pr.<number> and keeps a draft release of
+#                that name up to date. Closing or merging the PR deletes the draft.
+#   push to main builds the changed services as v<next>, gives the unchanged ones the same tag (re-tagging the
+#                previous release's image, no rebuild) and publishes release v<next>.
+#
+# A release tag always names both images, so deploying a release (the deploy workflow) deploys exactly that set.
+# Versions are SemVer: a patch bump, or minor/major with the PR label release:minor / release:major.
 #
 # Needs the repository variables AWS_ROLE_ARN and AWS_REGION (and ECR_REPOSITORY_PREFIX if not the default), from
-# the infra/bootstrap outputs. The role is assumable only from this repository's main branch.
+# the infra/bootstrap outputs. Pull requests from forks only run the tests.
 name: images
 
 on:
@@ -15,49 +20,150 @@ on:
       - transaction-aggregator-ingestion-worker/**
       - config/**
       - .github/workflows/images.yml
-  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - transaction-aggregation-api/**
+      - transaction-aggregator-ingestion-worker/**
+      - config/**
+      - .github/workflows/images.yml
 
+# Main: one at a time, so two merges can't claim the same version. A PR: a newer push replaces an older run.
 concurrency:
-  group: images-${{ github.ref }}
-  cancel-in-progress: false
+  group: images-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  SERVICES: transaction-aggregation-api transaction-aggregator-ingestion-worker
+  ECR_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'transaction-aggregation' }}
+  GH_REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  # The commit the images are built from: the PR's head, or the pushed commit on main.
+  REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
-  changes:
+  # The release tag, and what to test, build and re-tag.
+  version:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
     outputs:
-      services: ${{ steps.changes.outputs.services }}
+      tag: ${{ steps.version.outputs.tag }}
+      previous: ${{ steps.version.outputs.previous }}
+      test: ${{ steps.plan.outputs.test }}
+      build: ${{ steps.plan.outputs.build }}
+      carry: ${{ steps.plan.outputs.carry }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - id: changes
+
+      - name: Release tag
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName --jq '.[].tagName' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          # The bump comes from the PR's labels; on main, from the PR the pushed commit was merged from.
+          if [ -n "$PR" ]; then
+            labels=$(echo "$PR_LABELS" | python3 -c 'import json, sys; print(" ".join(json.load(sys.stdin) or []))')
+          else
+            labels=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].labels[].name' 2>/dev/null | tr '\n' ' ' || true)
+          fi
+          bump="patch"
+          case " $labels " in *" release:major "*) bump=major ;; *" release:minor "*) bump=minor ;; esac
+          if [ -z "$previous" ]; then
+            next=v0.1.0
+          else
+            IFS=. read -r major minor patch <<< "${previous#v}"
+            case "$bump" in
+              major) next="v$((major + 1)).0.0" ;;
+              minor) next="v$major.$((minor + 1)).0" ;;
+              *) next="v$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          tag="$next"
+          if [ -n "$PR" ]; then tag="$next-pr.$PR"; fi
+          echo "previous release: ${previous:-none}, bump: $bump, tag: $tag"
+          { echo "tag=$tag"; echo "previous=$previous"; } >> "$GITHUB_OUTPUT"
+
+      - name: Changed services
+        id: changes
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          both='["transaction-aggregation-api","transaction-aggregator-ingestion-worker"]'
-          # Run by hand, or the previous commit isn't known (new branch, force push): both.
-          if [ "$EVENT" != push ] || ! files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null); then
-            echo "services=$both" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only "$BASE...$REVISION")
+          elif ! files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null); then
+            # The previous commit isn't known (e.g. a force push): treat everything as changed.
+            files="config/"
           fi
           echo "Changed files:"; echo "$files"
           shared=$(echo "$files" | grep -cE '^(config/|\.github/workflows/images\.yml$)' || true)
-          services=$(for service in transaction-aggregation-api transaction-aggregator-ingestion-worker; do
-            if [ "$shared" -gt 0 ] || echo "$files" | grep -q "^$service/"; then echo "$service"; fi
-          done | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')
-          echo "services=$services" >> "$GITHUB_OUTPUT"
+          changed=""
+          for service in $SERVICES; do
+            if [ "$shared" -gt 0 ] || echo "$files" | grep -q "^$service/"; then changed="$changed $service"; fi
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      # On main, the unchanged services are re-tagged from the previous release, so check that it has their image.
+      - if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: What to test, build and re-tag
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          json() { python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))'; }
+          test="$CHANGED"
+          if [ "$EVENT" = pull_request ]; then
+            # PR images are throwaway. Re-tagging release images with PR tags would let the PR images' expiry rule
+            # delete release images, so a PR builds both.
+            build="$SERVICES"; carry=""
+          else
+            build="$CHANGED"; carry=""
+            for service in $SERVICES; do
+              case " $CHANGED " in *" $service "*) continue ;; esac
+              if [ -n "$PREVIOUS" ] && aws ecr describe-images --repository-name "$ECR_PREFIX/$service" \
+                --image-ids "imageTag=$PREVIOUS" >/dev/null 2>&1; then
+                carry="$carry $service"
+              else
+                # No previous release image to re-tag (first release, or it expired): build and test it.
+                build="$build $service"; test="$test $service"
+              fi
+            done
+          fi
+          echo "test: $test | build: $build | carry: $carry"
+          {
+            echo "test=$(echo "$test" | json)"
+            echo "build=$(echo "$build" | json)"
+            echo "carry=$(echo "$carry" | json)"
+          } >> "$GITHUB_OUTPUT"
 
   test:
-    needs: changes
-    if: needs.changes.outputs.services != '[]'
+    needs: version
+    if: needs.version.outputs.test != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+        service: ${{ fromJSON(needs.version.outputs.test) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.3.0
@@ -69,15 +175,21 @@ jobs:
       - run: ./mvnw -B verify
         working-directory: ${{ matrix.service }}
 
+  # Not for pull requests from forks, which get no AWS access.
   push:
-    needs: [changes, test]
+    needs: [version, test]
+    if: >-
+      always() && needs.version.result == 'success'
+      && (needs.test.result == 'success' || needs.test.result == 'skipped')
+      && needs.version.outputs.build != '[]'
+      && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     strategy:
       matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+        service: ${{ fromJSON(needs.version.outputs.build) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: aws-actions/configure-aws-credentials@v6.3.2
@@ -96,21 +208,103 @@ jobs:
           context: ${{ matrix.service }}
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY_PREFIX || 'transaction-aggregation' }}/${{ matrix.service }}:${{ github.sha }}
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_PREFIX }}/${{ matrix.service }}:${{ needs.version.outputs.tag }}
+          labels: org.opencontainers.image.revision=${{ env.REVISION }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  summary:
-    needs: [changes, push]
+  # Main only: an unchanged service's image from the previous release gets the new tag too. Same manifest, so no
+  # rebuild or pull.
+  carry:
+    needs: [version, test]
+    if: >-
+      always() && github.event_name == 'push' && needs.version.result == 'success'
+      && (needs.test.result == 'success' || needs.test.result == 'skipped')
+      && needs.version.outputs.carry != '[]'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.version.outputs.carry) }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - env:
+          REPOSITORY: ${{ env.ECR_PREFIX }}/${{ matrix.service }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids "imageTag=$PREVIOUS" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json \
+              application/vnd.docker.distribution.manifest.list.v2+json \
+              application/vnd.oci.image.manifest.v1+json \
+              application/vnd.docker.distribution.manifest.v2+json \
+            --output json > image.json
+          # The manifest exactly as stored, so the new tag points at the same digest.
+          python3 -c 'import json; i = json.load(open("image.json"))["images"][0]; open("manifest.json", "w").write(i["imageManifest"]); print(i["imageManifestMediaType"])' > media-type
+          aws ecr put-image --repository-name "$REPOSITORY" --image-tag "$TAG" \
+            --image-manifest file://manifest.json --image-manifest-media-type "$(cat media-type)" >/dev/null
+          echo "$REPOSITORY: $PREVIOUS is now also $TAG"
+
+  release:
+    needs: [version, push, carry]
+    if: >-
+      always() && needs.version.result == 'success'
+      && needs.push.result != 'failure' && needs.push.result != 'cancelled'
+      && needs.carry.result != 'failure' && needs.carry.result != 'cancelled'
+      && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - env:
-          SERVICES: ${{ needs.changes.outputs.services }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+          BUILD: ${{ needs.version.outputs.build }}
+          CARRY: ${{ needs.version.outputs.carry }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           {
-            echo "### Images pushed, tag \`$GITHUB_SHA\`"
+            echo "## Images"
             echo
-            echo "$SERVICES" | python3 -c 'import json, sys; print("\n".join("- " + s for s in json.load(sys.stdin)))'
+            for service in $SERVICES; do
+              if echo "$BUILD" | grep -q "\"$service\""; then
+                echo "- \`$service:$TAG\`: built from \`$REVISION\`"
+              elif echo "$CARRY" | grep -q "\"$service\""; then
+                echo "- \`$service:$TAG\`: unchanged since \`$PREVIOUS\`"
+              fi
+            done
             echo
-            echo "To deploy: Actions > terraform > Run workflow, with this tag for the services above."
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "Deploy: Actions > deploy > Run workflow, release \`$TAG\`."
+          } > notes.md
+          cat notes.md
+          if [ -n "$PR" ]; then
+            # One draft per PR: replace the previous one (its version may have changed since).
+            gh release list --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' \
+              | { grep -E -- "-pr\.$PR$" || true; } | while read -r draft; do gh release delete "$draft" --yes; done
+            gh release create "$TAG" --draft --prerelease --target "$HEAD_REF" \
+              --title "$TAG (PR #$PR)" --notes-file notes.md
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
+          fi
+
+  # A closed or merged PR's draft release goes; its images expire in ECR (14 days).
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' \
+            | { grep -E -- "-pr\.$PR$" || true; } | while read -r draft; do
+                gh release delete "$draft" --yes
+                echo "Deleted draft release $draft"
+              done

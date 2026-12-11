@@ -86,10 +86,22 @@ Two GitHub Actions workflows do the work; you apply only the bootstrap, once, lo
 | | What | When |
 |---|---|---|
 | `infra/bootstrap/` | Image repositories (ECR), the Terraform state bucket, and the two roles GitHub Actions assumes (OIDC, no stored keys) | Once, locally; kept when the stack is torn down |
-| `images` workflow | Tests, builds (ARM64) and pushes only the services that changed, tagged with the commit SHA | Push to `main` touching a service's folder (or `config/`, which counts for both), or by hand (both) |
-| `terraform` workflow | Deploys only what changed (below) | Push to `main` touching `infra/` or the deployed parts of `observability/`, or by hand (everything) |
+| `images` workflow | Builds images and creates a release tag for each set (below) | PRs to `main` and pushes to `main` touching a service's folder (or `config/`, which counts for both) |
+| `deploy` workflow | Deploys a release by hand, and infrastructure changes by themselves (below) | By hand (a release, or `destroy`); pushes to `main` touching `infra/` or the deployed parts of `observability/` |
 
-What the terraform workflow runs for each change:
+**Releases** tie what's in ECR to what's deployed: a release tag names one image of each service, and both carry
+that tag in ECR.
+
+| When | The images workflow |
+|---|---|
+| A PR to `main` is opened or updated | Tests the changed services, builds both images as `v<next>-pr.<number>` (e.g. `v0.1.4-pr.14`) and creates or updates a **draft release** of that name |
+| The PR is closed or merged | Deletes its draft release (its images expire from ECR after 14 days) |
+| A change is merged (pushed) to `main` | Builds the changed services as `v<next>`, gives the unchanged ones the same tag by re-tagging the previous release's image (no rebuild), and publishes **release** `v<next>` with the list of images and the changes |
+
+Versions are SemVer, starting at `v0.1.0`: each merge bumps the patch number; label the PR `release:minor` or
+`release:major` to bump more.
+
+What the deploy workflow runs for each infrastructure change on `main` (with the deployed release):
 
 | Changed | Runs |
 |---|---|
@@ -116,14 +128,16 @@ Once:
      and marked sensitive in Terraform, so the public run logs and plans don't show them.
 
 If a workflow fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", the token's subject doesn't
-match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above, and check the run is on `main`.
+match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above. The images role accepts `main`
+and pull requests; the terraform role `main` and the `aws` environment.
 
-Deploy new images: Actions > **terraform** > Run workflow (`apply`), with the API and/or worker image tag from the
-images run's summary. An empty tag keeps the deployed image, or on the first deploy takes the newest one. Images
-don't deploy by themselves. The run summary shows the plan; approve the **apply** job to apply it. MSK takes ~30
-minutes the first time.
+Deploy a release: Actions > **deploy** > Run workflow (`apply`), with the release tag, e.g. `v0.1.3`, or a PR's draft,
+e.g. `v0.1.4-pr.14`, to try a branch before merging (there's one environment, so it replaces what's deployed). Empty
+keeps the deployed release, or on the first deploy takes the latest published one. Releases don't deploy by
+themselves. The run summary shows the plan; approve the **apply** job to apply it. MSK takes ~30 minutes the first
+time.
 
-Tear down (the images and bootstrap stay): Actions > **terraform** > Run workflow with `destroy`, then approve.
+Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow with `destroy`, then approve.
 
 State is in the bootstrap's S3 bucket, so local runs work too:
 `terraform -chdir=infra init -backend-config=bucket=<TF_STATE_BUCKET> -backend-config=region=<region>`.
