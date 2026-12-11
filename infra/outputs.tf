@@ -2,13 +2,9 @@ output "region" {
   value = var.region
 }
 
-# The deployed images; the terraform workflow keeps them when no other tag is given.
-output "api_image_tag" {
-  value = var.api_image_tag
-}
-
-output "worker_image_tag" {
-  value = var.worker_image_tag
+output "release" {
+  description = "The deployed release; the deploy workflow keeps it when no other is given."
+  value       = var.release
 }
 
 output "api_url" {

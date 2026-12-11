@@ -23,14 +23,8 @@ variable "alert_email" {
   sensitive   = true
 }
 
-# Each service is built only when it changes, so each has its own tag: the commit SHA it was built from.
-variable "api_image_tag" {
-  description = "Tag of the API image in ECR."
-  type        = string
-}
-
-variable "worker_image_tag" {
-  description = "Tag of the ingestion worker image in ECR."
+variable "release" {
+  description = "Release to deploy: the tag both services' images carry in ECR (images workflow), e.g. v0.1.3."
   type        = string
 }
 

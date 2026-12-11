@@ -66,7 +66,8 @@ data "aws_caller_identity" "current" {}
 resource "aws_ecr_repository" "service" {
   for_each = toset(local.services)
   name     = "${var.name}/${each.key}"
-  # Tags are commit SHAs; mutable so a re-run of the same commit's workflow can push again.
+  # Tags are release tags (images workflow). Mutable: a PR's draft tag is overwritten by each push to the PR, and a
+  # re-run of a workflow pushes the same tag again.
   image_tag_mutability = "MUTABLE"
   force_delete         = true
 
@@ -79,12 +80,42 @@ resource "aws_ecr_lifecycle_policy" "service" {
   for_each   = aws_ecr_repository.service
   repository = each.value.name
   policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Keep the last 10 images"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 10 }
-      action       = { type = "expire" }
-    }]
+    rules = [
+      {
+        rulePriority = 1
+        description  = "PR draft images (v<next>-pr.<number>) expire after 14 days"
+        selection = {
+          tagStatus      = "tagged"
+          tagPatternList = ["*-pr.*"]
+          countType      = "sinceImagePushed"
+          countUnit      = "days"
+          countNumber    = 14
+        }
+        action = { type = "expire" }
+      },
+      {
+        rulePriority = 2
+        description  = "Untagged images (tags moved by later pushes) expire after 7 days"
+        selection = {
+          tagStatus   = "untagged"
+          countType   = "sinceImagePushed"
+          countUnit   = "days"
+          countNumber = 7
+        }
+        action = { type = "expire" }
+      },
+      {
+        rulePriority = 3
+        description  = "Keep the newest 30 release images"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = ["v"]
+          countType     = "imageCountMoreThan"
+          countNumber   = 30
+        }
+        action = { type = "expire" }
+      },
+    ]
   })
 }
 
@@ -104,7 +135,7 @@ locals {
 
 resource "aws_iam_role" "github_images" {
   name = "${var.name}-github-images"
-  # Only workflows on this repository's main branch.
+  # Only this repository's main branch and its pull requests (not from forks, which get no token).
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -114,7 +145,10 @@ resource "aws_iam_role" "github_images" {
       Condition = {
         StringEquals = {
           "${local.oidc_url}:aud" = "sts.amazonaws.com"
-          "${local.oidc_url}:sub" = "${var.github_oidc_sub_prefix}:ref:refs/heads/main"
+          "${local.oidc_url}:sub" = [
+            "${var.github_oidc_sub_prefix}:ref:refs/heads/main",
+            "${var.github_oidc_sub_prefix}:pull_request",
+          ]
         }
       }
     }]
@@ -149,7 +183,7 @@ resource "aws_iam_role_policy" "github_images" {
   })
 }
 
-# --- Terraform in GitHub Actions: state, and the role the terraform workflow runs as ---
+# --- Terraform in GitHub Actions: state, and the role the deploy workflow runs as ---
 
 # State for the stack (../) and grafana (../grafana), and the saved plans the apply job applies. Private and
 # encrypted: plans and state can hold secrets (the Grafana token), so they never go to workflow artifacts, which
