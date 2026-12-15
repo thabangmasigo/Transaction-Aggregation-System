@@ -61,6 +61,23 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       carry: ${{ steps.plan.outputs.carry }}
     steps:
+      # No AWS keys are stored: the role is assumed through GitHub's OIDC token. These say which role and region (the
+      # infra/bootstrap outputs). Forks don't have them and don't need them: they only run the tests.
+      - name: Check repository settings
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          missing=0
+          for name in AWS_REGION AWS_ROLE_ARN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Variable $name isn't set (Settings > Secrets and variables > Actions > Variables; the value is the infra/bootstrap output of the same name)."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          echo "Repository settings are present."
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
