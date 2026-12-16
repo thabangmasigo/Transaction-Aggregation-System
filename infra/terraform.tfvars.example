@@ -1,5 +1,5 @@
 # Only for running Terraform locally; the deploy workflow takes these from GitHub variables and secrets.
-# Copy to terraform.tfvars (git-ignored). the release is given per run:
+# Copy to terraform.tfvars (git-ignored). The release is given per run:
 # -var release=v0.1.3.
 
 # Your public IP (e.g. from `curl -s https://checkip.amazonaws.com`), as a /32.
@@ -10,7 +10,3 @@ alert_email = "you@example.com"
 
 # region             = "us-east-1"
 # monthly_budget_usd = 100
-
-# Amazon Managed Grafana needs IAM Identity Center enabled first. Your Identity Center user id makes you an admin:
-# grafana_admin_user_ids = ["90677xxxxx-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"]
-# enable_managed_grafana = false

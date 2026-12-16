@@ -1,6 +1,7 @@
 # ADOT (OpenTelemetry) collector: scrapes what Prometheus scrapes locally (observability/prometheus/prometheus.yml)
 # and remote-writes it to Amazon Managed Service for Prometheus. kafka-exporter and blackbox-exporter run in the
-# same task, so they're on localhost.
+# same task, so they're on localhost. The consumer lag per group and topic also goes to CloudWatch, for the worker's
+# autoscaling alarms.
 extensions:
   sigv4auth:
     region: ${region}
@@ -50,11 +51,27 @@ receivers:
             - target_label: __address__
               replacement: localhost:9115
 
+processors:
+  # Only kafka-exporter's lag summed over partitions, so CloudWatch gets one custom metric per group and topic.
+  filter/lag:
+    metrics:
+      include:
+        match_type: strict
+        metric_names: [kafka_consumergroup_lag_sum]
+
 exporters:
   prometheusremotewrite:
     endpoint: ${remote_write_url}
     auth:
       authenticator: sigv4auth
+  awsemf:
+    region: ${region}
+    namespace: ${lag_namespace}
+    log_group_name: ${lag_log_group}
+    dimension_rollup_option: NoDimensionRollup
+    metric_declarations:
+      - dimensions: [[consumergroup, topic]]
+        metric_name_selectors: [kafka_consumergroup_lag_sum]
 
 service:
   extensions: [sigv4auth]
@@ -62,3 +79,7 @@ service:
     metrics:
       receivers: [prometheus]
       exporters: [prometheusremotewrite]
+    metrics/lag:
+      receivers: [prometheus]
+      processors: [filter/lag]
+      exporters: [awsemf]

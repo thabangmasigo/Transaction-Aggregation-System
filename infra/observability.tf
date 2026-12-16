@@ -1,5 +1,5 @@
-# Managed observability: Amazon Managed Service for Prometheus (metrics, the existing alert rules), its alert
-# manager to SNS email, Amazon Managed Grafana (the existing dashboard), CloudWatch Logs, and an AWS Budget.
+# Observability: Amazon Managed Service for Prometheus (metrics, the existing alert rules) and its alert manager to SNS
+# email, fed by one collector task; Grafana (grafana.tf); CloudWatch Logs; and an AWS Budget.
 
 resource "aws_prometheus_workspace" "this" {
   alias = local.name
@@ -97,6 +97,26 @@ resource "aws_iam_role_policy" "collector_amp" {
   })
 }
 
+# The worker's consumer lag also goes to CloudWatch, where its autoscaling alarms read it. The collector writes it in
+# CloudWatch's embedded metric format, through this log group.
+resource "aws_cloudwatch_log_group" "lag_metrics" {
+  name              = "/ecs/${local.name}/lag-metrics"
+  retention_in_days = 1
+}
+
+resource "aws_iam_role_policy" "collector_cloudwatch" {
+  name = "lag-metrics"
+  role = aws_iam_role.collector.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+      Resource = "${aws_cloudwatch_log_group.lag_metrics.arn}:*"
+    }]
+  })
+}
+
 locals {
   collector_log = {
     logDriver = "awslogs"
@@ -134,20 +154,18 @@ resource "aws_ecs_task_definition" "collector" {
           remote_write_url = "${aws_prometheus_workspace.this.prometheus_endpoint}api/v1/remote_write"
           api_dns          = local.api_dns
           worker_dns       = local.worker_dns
+          lag_namespace    = local.metrics_namespace
+          lag_log_group    = aws_cloudwatch_log_group.lag_metrics.name
         })
       }]
       logConfiguration = local.collector_log
     },
     {
       # Consumer lag as the brokers see it, so lag is reported even while the worker is down.
-      name      = "kafka-exporter"
-      image     = "danielqsj/kafka-exporter:v1.8.0"
-      essential = false
-      command = concat(
-        [for broker in split(",", aws_msk_cluster.this.bootstrap_brokers_tls) : "--kafka.server=${broker}"],
-        # Encrypted, but the image has no CA bundle to verify MSK's certificate with. It only reads offsets.
-        ["--tls.enabled", "--tls.insecure-skip-tls-verify"],
-      )
+      name             = "kafka-exporter"
+      image            = "danielqsj/kafka-exporter:v1.8.0"
+      essential        = false
+      command          = ["--kafka.server=${local.kafka_bootstrap}"]
       logConfiguration = local.collector_log
     },
     {
@@ -190,71 +208,6 @@ resource "aws_cloudwatch_metric_alarm" "api_unhealthy" {
   treat_missing_data  = "breaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
-}
-
-# --- Amazon Managed Grafana (needs IAM Identity Center enabled in the account) ---
-
-resource "aws_iam_role" "grafana" {
-  count = var.enable_managed_grafana ? 1 : 0
-  name  = "${local.name}-grafana"
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "grafana.amazonaws.com" }
-      Action    = "sts:AssumeRole"
-      Condition = { StringEquals = { "aws:SourceAccount" = local.account_id } }
-    }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "grafana" {
-  for_each = var.enable_managed_grafana ? toset([
-    "arn:aws:iam::aws:policy/AmazonPrometheusQueryAccess",
-    "arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess",
-  ]) : toset([])
-  role       = aws_iam_role.grafana[0].name
-  policy_arn = each.value
-}
-
-resource "aws_grafana_workspace" "this" {
-  count                    = var.enable_managed_grafana ? 1 : 0
-  name                     = local.name
-  account_access_type      = "CURRENT_ACCOUNT"
-  authentication_providers = ["AWS_SSO"]
-  permission_type          = "SERVICE_MANAGED"
-  role_arn                 = aws_iam_role.grafana[0].arn
-  data_sources             = ["PROMETHEUS", "CLOUDWATCH"]
-  grafana_version          = var.grafana_version
-}
-
-# Lets grafana/ (its own Terraform root) add the data sources and the dashboard through Grafana's API. A token lasts
-# at most 30 days, so a new one replaces it on the first apply after 25. It's kept in this root's local state.
-resource "aws_grafana_workspace_service_account" "terraform" {
-  count        = var.enable_managed_grafana ? 1 : 0
-  name         = "terraform"
-  grafana_role = "ADMIN"
-  workspace_id = aws_grafana_workspace.this[0].id
-}
-
-resource "time_rotating" "grafana_token" {
-  count         = var.enable_managed_grafana ? 1 : 0
-  rotation_days = 25
-}
-
-resource "aws_grafana_workspace_service_account_token" "terraform" {
-  count              = var.enable_managed_grafana ? 1 : 0
-  name               = "terraform-${time_rotating.grafana_token[0].unix}"
-  service_account_id = aws_grafana_workspace_service_account.terraform[0].service_account_id
-  workspace_id       = aws_grafana_workspace.this[0].id
-  seconds_to_live    = 30 * 24 * 3600
-}
-
-resource "aws_grafana_role_association" "admins" {
-  count        = var.enable_managed_grafana && length(var.grafana_admin_user_ids) > 0 ? 1 : 0
-  role         = "ADMIN"
-  user_ids     = var.grafana_admin_user_ids
-  workspace_id = aws_grafana_workspace.this[0].id
 }
 
 # --- Cost guardrail ---

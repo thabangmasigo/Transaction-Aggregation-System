@@ -18,7 +18,7 @@ resource "aws_ecs_cluster" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "service" {
-  for_each          = toset(["api", "worker", "collector"])
+  for_each          = toset(["api", "worker", "collector", "grafana", "kafka"])
   name              = "/ecs/${local.name}/${each.key}"
   retention_in_days = 7
 }
@@ -62,7 +62,7 @@ data "aws_iam_policy_document" "ecs_tasks_assume" {
   }
 }
 
-# Used by ECS to start tasks: pull images, write logs, read the database password.
+# Used by ECS to start tasks: pull images, write logs, read the database and Grafana admin passwords.
 resource "aws_iam_role" "execution" {
   name               = "${local.name}-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -81,7 +81,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["ssm:GetParameters"]
-      Resource = aws_ssm_parameter.db_password.arn
+      Resource = [aws_ssm_parameter.db_password.arn, aws_ssm_parameter.grafana_admin_password.arn]
     }]
   })
 }
@@ -173,13 +173,6 @@ locals {
     { name = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE", value = "5" },
   ]
   db_secrets = [{ name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_password.arn }]
-
-  topic_replicas = flatten([
-    for topic in ["TRANSACTION_EVENTS", "BAD_TRANSACTIONS", "FILE_EVENTS", "FILE_OUTCOMES"] : [
-      { name = "TOPIC_${topic}_REPLICAS", value = "2" },
-      { name = "TOPIC_${topic}_MIN_ISR", value = "1" },
-    ]
-  ])
 }
 
 resource "aws_ecs_task_definition" "api" {
@@ -240,9 +233,9 @@ resource "aws_ecs_task_definition" "worker" {
     ]
     # On scale-in: time to stop at the next record, finish the batch and release the file processing lease.
     stopTimeout = 60
-    environment = concat(local.db_environment, local.topic_replicas, [
-      { name = "KAFKA_BOOTSTRAP_SERVERS", value = aws_msk_cluster.this.bootstrap_brokers_tls },
-      { name = "SPRING_KAFKA_SECURITY_PROTOCOL", value = "SSL" },
+    # One broker, so topics keep the defaults of one replica (TOPIC_*_REPLICAS).
+    environment = concat(local.db_environment, [
+      { name = "KAFKA_BOOTSTRAP_SERVERS", value = local.kafka_bootstrap },
       { name = "AGGREGATION_API_BASE_URL", value = "http://${local.api_dns}:8080" },
       { name = "AWS_REGION", value = var.region },
       { name = "BAD_FILES_BUCKET", value = aws_s3_bucket.files.bucket },
@@ -326,8 +319,8 @@ resource "aws_ecs_service" "worker" {
     ignore_changes = [desired_count]
   }
 
-  # The worker calls the API, and creates its topics on MSK at startup.
-  depends_on = [aws_ecs_service.api, aws_msk_cluster.this]
+  # The worker calls the API, and creates its topics on Kafka at startup.
+  depends_on = [aws_ecs_service.api, aws_volume_attachment.kafka]
 }
 
 # --- Autoscaling ---
@@ -384,7 +377,8 @@ resource "aws_appautoscaling_target" "worker" {
   max_capacity       = var.worker_max_tasks
 }
 
-# The worker scales on its consumer lag as MSK reports it: one more task per step while the backlog stays high,
+# The worker scales on its consumer lag on transaction-events, which the collector publishes to CloudWatch from
+# kafka-exporter (see collector.yaml.tftpl): one more task per step while the backlog stays high,
 # one fewer once it has been cleared for a while.
 resource "aws_appautoscaling_policy" "worker_out" {
   name               = "lag-scale-out"
@@ -426,17 +420,16 @@ resource "aws_appautoscaling_policy" "worker_in" {
 
 locals {
   worker_lag_dimensions = {
-    "Cluster Name"   = aws_msk_cluster.this.cluster_name
-    "Consumer Group" = local.worker_group
-    "Topic"          = "transaction-events"
+    consumergroup = local.worker_group
+    topic         = "transaction-events"
   }
 }
 
 resource "aws_cloudwatch_metric_alarm" "worker_lag_high" {
   alarm_name          = "${local.name}-worker-lag-high"
   alarm_description   = "Scales the worker out: consumer lag on transaction-events is high"
-  namespace           = "AWS/Kafka"
-  metric_name         = "SumOffsetLag"
+  namespace           = local.metrics_namespace
+  metric_name         = "kafka_consumergroup_lag_sum"
   dimensions          = local.worker_lag_dimensions
   statistic           = "Maximum"
   period              = 60
@@ -450,8 +443,8 @@ resource "aws_cloudwatch_metric_alarm" "worker_lag_high" {
 resource "aws_cloudwatch_metric_alarm" "worker_lag_low" {
   alarm_name          = "${local.name}-worker-lag-low"
   alarm_description   = "Scales the worker in: consumer lag on transaction-events has stayed low"
-  namespace           = "AWS/Kafka"
-  metric_name         = "SumOffsetLag"
+  namespace           = local.metrics_namespace
+  metric_name         = "kafka_consumergroup_lag_sum"
   dimensions          = local.worker_lag_dimensions
   statistic           = "Maximum"
   period              = 60

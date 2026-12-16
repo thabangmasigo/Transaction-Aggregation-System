@@ -1,5 +1,5 @@
-# One VPC over two AZs. Public subnets hold the load balancer and the ECS tasks; private subnets hold RDS and MSK,
-# which have no route to the internet.
+# One VPC over two AZs. Public subnets hold the load balancer, the ECS tasks and the Kafka host; private subnets hold
+# RDS, which has no route to the internet.
 #
 # PoC cost trade-off: tasks get public IPs instead of sitting behind a NAT gateway (~$33/month each, plus data).
 # Their security groups accept nothing from the internet. Production would use private subnets with NAT or VPC
@@ -107,9 +107,15 @@ resource "aws_security_group" "db" {
   vpc_id      = aws_vpc.this.id
 }
 
-resource "aws_security_group" "msk" {
-  name        = "${local.name}-msk"
-  description = "MSK brokers"
+resource "aws_security_group" "kafka" {
+  name        = "${local.name}-kafka"
+  description = "Kafka host"
+  vpc_id      = aws_vpc.this.id
+}
+
+resource "aws_security_group" "grafana" {
+  name        = "${local.name}-grafana"
+  description = "Grafana task"
   vpc_id      = aws_vpc.this.id
 }
 
@@ -134,8 +140,9 @@ locals {
     worker_from_collector = [aws_security_group.worker.id, 8081, aws_security_group.collector.id, "Metrics and health"]
     db_from_api           = [aws_security_group.db.id, 5432, aws_security_group.api.id, "Postgres from the API"]
     db_from_worker        = [aws_security_group.db.id, 5432, aws_security_group.worker.id, "Postgres from the worker"]
-    msk_from_worker       = [aws_security_group.msk.id, 9094, aws_security_group.worker.id, "Kafka (TLS) from the worker"]
-    msk_from_collector    = [aws_security_group.msk.id, 9094, aws_security_group.collector.id, "Kafka (TLS) from kafka-exporter"]
+    kafka_from_worker     = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
+    kafka_from_collector  = [aws_security_group.kafka.id, 9092, aws_security_group.collector.id, "Kafka from kafka-exporter"]
+    grafana_from_alb      = [aws_security_group.grafana.id, 3000, aws_security_group.alb.id, "Grafana from the load balancer"]
   }
 }
 
@@ -149,13 +156,16 @@ resource "aws_vpc_security_group_ingress_rule" "service" {
   description                  = each.value[3]
 }
 
-# Outbound: the load balancer and the tasks (ECR, CloudWatch, S3, SSM, AMP, each other). RDS and MSK only answer.
+# Outbound: the load balancer, the tasks and the Kafka host (images, CloudWatch, S3, SSM, AMP, each other). RDS only
+# answers.
 resource "aws_vpc_security_group_egress_rule" "all" {
   for_each = {
     alb       = aws_security_group.alb.id
     api       = aws_security_group.api.id
     worker    = aws_security_group.worker.id
     collector = aws_security_group.collector.id
+    grafana   = aws_security_group.grafana.id
+    kafka     = aws_security_group.kafka.id
   }
   security_group_id = each.value
   cidr_ipv4         = "0.0.0.0/0"
