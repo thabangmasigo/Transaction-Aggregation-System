@@ -17,8 +17,14 @@ output "files_bucket" {
   value       = aws_s3_bucket.files.bucket
 }
 
-output "msk_bootstrap_brokers_tls" {
-  value = aws_msk_cluster.this.bootstrap_brokers_tls
+output "kafka_bootstrap" {
+  description = "The broker, inside the VPC."
+  value       = local.kafka_bootstrap
+}
+
+output "kafka_instance_id" {
+  description = "For a shell on the Kafka host: aws ssm start-session --target <this>."
+  value       = aws_instance.kafka.id
 }
 
 output "ecs_cluster" {
@@ -30,11 +36,11 @@ output "prometheus_endpoint" {
 }
 
 output "grafana_url" {
-  value = var.enable_managed_grafana ? "https://${aws_grafana_workspace.this[0].endpoint}" : null
+  description = "Grafana, through the load balancer (allowed_cidrs only)."
+  value       = "http://${aws_lb.api.dns_name}/grafana/"
 }
 
-output "grafana_token" {
-  description = "For grafana/; read from this state, never shown."
-  value       = var.enable_managed_grafana ? aws_grafana_workspace_service_account_token.terraform[0].key : null
-  sensitive   = true
+output "grafana_admin_password_parameter" {
+  description = "aws ssm get-parameter --with-decryption --name <this> --query Parameter.Value --output text"
+  value       = aws_ssm_parameter.grafana_admin_password.name
 }

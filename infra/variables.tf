@@ -55,12 +55,6 @@ variable "worker_scale_out_lag" {
   default     = 10000
 }
 
-variable "kafka_version" {
-  description = "MSK Kafka version; `aws kafka list-kafka-versions` lists what the region offers."
-  type        = string
-  default     = "3.9.x"
-}
-
 variable "db_password_version" {
   description = "Increase to generate and apply a new database password (then redeploy the services)."
   type        = number
@@ -77,21 +71,4 @@ variable "monthly_budget_usd" {
   description = "AWS Budget: emails at 50%, 80% and 100% of this, and when the forecast exceeds it."
   type        = number
   default     = 100
-}
-
-variable "enable_managed_grafana" {
-  description = "Create an Amazon Managed Grafana workspace. Needs IAM Identity Center enabled in the account first."
-  type        = bool
-  default     = true
-}
-
-variable "grafana_version" {
-  type    = string
-  default = "10.4"
-}
-
-variable "grafana_admin_user_ids" {
-  description = "IAM Identity Center user ids made Grafana admins."
-  type        = list(string)
-  default     = []
 }

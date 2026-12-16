@@ -20,10 +20,6 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3.7"
     }
-    time = {
-      source  = "hashicorp/time"
-      version = "~> 0.14"
-    }
   }
 }
 
@@ -52,7 +48,7 @@ data "aws_availability_zones" "available" {
 locals {
   name       = var.name
   account_id = data.aws_caller_identity.current.account_id
-  # Two AZs: the minimum for the ALB and MSK.
+  # Two AZs: the minimum for the load balancer and RDS's subnet group.
   azs = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 
   # Service discovery (Cloud Map): the worker calls the API, and the collector scrapes both, by these names.
@@ -62,4 +58,6 @@ locals {
   db_name      = "transactions"
   db_username  = "transactions"
   worker_group = "transaction-aggregator-ingestion-worker"
+  # CloudWatch namespace for the metrics the collector publishes (the worker's consumer lag, for autoscaling).
+  metrics_namespace = "TransactionAggregation"
 }

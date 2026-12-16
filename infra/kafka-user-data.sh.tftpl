@@ -1,0 +1,44 @@
+#!/bin/bash
+# Boots the Kafka host: Docker, the data volume (kept across instance replacement), and one KRaft broker, configured
+# as in docker-compose.yml. Runs once, on first boot; Docker restarts the broker after a reboot.
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+# The separate data volume (aws_ebs_volume.kafka); it's attached after the instance starts, so wait for it.
+device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_id}
+for attempt in $(seq 1 60); do
+  if [ -e "$device" ]; then break; fi
+  sleep 5
+done
+# Formatted only the first time; afterwards it holds the topics.
+if ! blkid "$device" >/dev/null 2>&1; then
+  mkfs.xfs "$device"
+fi
+mkdir -p /var/lib/kafka-data
+if ! grep -q /var/lib/kafka-data /etc/fstab; then
+  echo "$device /var/lib/kafka-data xfs defaults,nofail 0 2" >> /etc/fstab
+fi
+mount -a
+# The image's appuser.
+chown 1000:1000 /var/lib/kafka-data
+
+docker run -d --name kafka --restart unless-stopped --network host \
+  --log-driver awslogs --log-opt awslogs-region=${region} --log-opt awslogs-group=${log_group} \
+  -v /var/lib/kafka-data:/var/lib/kafka/data \
+  -e KAFKA_NODE_ID=1 \
+  -e KAFKA_PROCESS_ROLES=broker,controller \
+  -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+  -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://${private_ip}:9092 \
+  -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT \
+  -e KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT \
+  -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+  -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+  -e KAFKA_LOG_DIRS=/var/lib/kafka/data \
+  -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+  -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
+  -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+  -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=false \
+  -e KAFKA_HEAP_OPTS="-Xms512m -Xmx512m" \
+  ${image}
