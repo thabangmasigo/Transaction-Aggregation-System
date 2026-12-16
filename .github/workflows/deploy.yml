@@ -65,6 +65,40 @@ jobs:
       stack: ${{ steps.changes.outputs.stack }}
       grafana: ${{ steps.changes.outputs.grafana }}
     steps:
+      # No AWS keys are stored: the roles are assumed through GitHub's OIDC token. These settings only say which
+      # role, bucket and region (the infra/bootstrap outputs), plus the stack's own inputs. Only whether each is
+      # set is printed, never a value.
+      - name: Check repository settings
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_TERRAFORM_ROLE_ARN: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          ALLOWED_CIDRS: ${{ secrets.ALLOWED_CIDRS }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          missing=0
+          where="Settings > Secrets and variables > Actions"
+          for name in AWS_REGION AWS_TERRAFORM_ROLE_ARN TF_STATE_BUCKET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Variable $name isn't set ($where > Variables; the value is the infra/bootstrap output of the same name)."
+              missing=1
+            fi
+          done
+          if [ "$ACTION" = apply ]; then
+            for name in ALLOWED_CIDRS ALERT_EMAIL; do
+              if [ -z "${!name}" ]; then
+                echo "::error::Secret $name isn't set ($where > Secrets)."
+                missing=1
+              fi
+            done
+            if [ -n "$ALLOWED_CIDRS" ] && ! printf '%s' "$ALLOWED_CIDRS" | python3 -c \
+              'import json, sys; v = json.load(sys.stdin); assert isinstance(v, list) and all(isinstance(c, str) for c in v)' 2>/dev/null; then
+              echo "::error::Secret ALLOWED_CIDRS must be a JSON list of CIDRs, e.g. [\"203.0.113.7/32\"]."
+              missing=1
+            fi
+          fi
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          echo "Repository settings are present."
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0

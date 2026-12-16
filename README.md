@@ -121,11 +121,24 @@ Once:
 4. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`.
 5. In GitHub, Settings > Environments: create **`aws`**, add yourself as a required reviewer, and limit its
    deployment branches to `main`.
-6. Settings > Secrets and variables > Actions:
-   - variables: `AWS_REGION`, `AWS_ROLE_ARN`, `AWS_TERRAFORM_ROLE_ARN`, `TF_STATE_BUCKET` (bootstrap outputs);
-     optionally `GRAFANA_ADMIN_USER_IDS` (JSON list of Identity Center user ids) and `ENABLE_MANAGED_GRAFANA`;
-   - secrets: `ALLOWED_CIDRS` (JSON list, e.g. `["203.0.113.7/32"]`, your IP) and `ALERT_EMAIL`. They're secrets,
-     and marked sensitive in Terraform, so the public run logs and plans don't show them.
+6. Settings > Secrets and variables > Actions. No AWS keys are stored anywhere: each run gets a short-lived
+   OIDC token from GitHub naming this repository, and AWS exchanges it for temporary credentials of the bootstrap's
+   roles, which trust only this repository. These settings say which roles, bucket and region, plus the stack's
+   inputs (the bootstrap values come from `terraform -chdir=infra/bootstrap output`):
+
+   | Kind | Name | Value | Used by |
+   |---|---|---|---|
+   | Variable | `AWS_REGION` | bootstrap output `AWS_REGION` | both |
+   | Variable | `AWS_ROLE_ARN` | bootstrap output `AWS_ROLE_ARN` | images |
+   | Variable | `AWS_TERRAFORM_ROLE_ARN` | bootstrap output `AWS_TERRAFORM_ROLE_ARN` | deploy |
+   | Variable | `TF_STATE_BUCKET` | bootstrap output `TF_STATE_BUCKET` | deploy |
+   | Secret | `ALLOWED_CIDRS` | JSON list of who may call the API, e.g. `["203.0.113.7/32"]` (your IP: `curl -s https://checkip.amazonaws.com`) | deploy |
+   | Secret | `ALERT_EMAIL` | where alerts and budget warnings go | deploy |
+   | Variable, optional | `GRAFANA_ADMIN_USER_IDS` | JSON list of IAM Identity Center user ids made Grafana admins | deploy |
+   | Variable, optional | `ENABLE_MANAGED_GRAFANA` | `false` to skip Grafana | deploy |
+
+   The two secrets are also sensitive in Terraform, so the public run logs and plans don't show them. Both
+   workflows check these first and name anything missing.
 
 If a workflow fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", the token's subject doesn't
 match the role's trust: compare `github_oidc_sub_prefix` with the endpoint above. The images role accepts `main`
