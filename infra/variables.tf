@@ -11,10 +11,16 @@ variable "name" {
 }
 
 variable "allowed_cidrs" {
-  description = "Who may call the API through the load balancer, e.g. [\"203.0.113.7/32\"] for your own IP. The API has no authentication and the listener is plain HTTP, so keep this narrow."
+  description = "Who may reach the load balancer, e.g. [\"203.0.113.7/32\"] for your own IP. Keep this narrow: it's a demo."
   type        = list(string)
   # Kept out of plan output, which is public in a public repository's workflow runs.
   sensitive = true
+}
+
+variable "domain_name" {
+  description = "The demo's domain, e.g. demo.example.com, for HTTPS. Its certificate is requested in the bootstrap (same domain_name there) and must be issued first. Empty: plain HTTP on the load balancer's own name."
+  type        = string
+  default     = ""
 }
 
 variable "alert_email" {

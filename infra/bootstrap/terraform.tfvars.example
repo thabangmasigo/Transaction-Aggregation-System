@@ -3,4 +3,7 @@
 github_oidc_sub_prefix = "repo:thabangmasigo@342694179/Transaction-Aggregation-System@1419841145"
 
 # region = "us-east-1"   # same as the stack
+
+# HTTPS for the demo: a (sub)domain you control; the same value goes in the DOMAIN_NAME repository variable.
+# domain_name = "demo.example.com"
 # create_github_oidc_provider = false   # if the account already has token.actions.githubusercontent.com

@@ -58,6 +58,10 @@ locals {
   db_name      = "transactions"
   db_username  = "transactions"
   worker_group = "transaction-aggregator-ingestion-worker"
+
+  https = var.domain_name != ""
+  # How people reach the demo.
+  public_url = local.https ? "https://${var.domain_name}" : "http://${aws_lb.api.dns_name}"
   # CloudWatch namespace for the metrics the collector publishes (the worker's consumer lag, for autoscaling).
   metrics_namespace = "TransactionAggregation"
 }

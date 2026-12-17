@@ -9,7 +9,12 @@ output "release" {
 
 output "api_url" {
   description = "The API, through the load balancer."
-  value       = "http://${aws_lb.api.dns_name}"
+  value       = local.public_url
+}
+
+output "dns_record" {
+  description = "With a domain: the record to add at your DNS provider, pointing it at the load balancer."
+  value       = local.https ? "${var.domain_name} CNAME ${aws_lb.api.dns_name}" : null
 }
 
 output "files_bucket" {
@@ -37,7 +42,7 @@ output "prometheus_endpoint" {
 
 output "grafana_url" {
   description = "Grafana, through the load balancer (allowed_cidrs only)."
-  value       = "http://${aws_lb.api.dns_name}/grafana/"
+  value       = "${local.public_url}/grafana/"
 }
 
 output "grafana_admin_password_parameter" {

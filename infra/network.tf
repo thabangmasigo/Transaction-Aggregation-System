@@ -127,7 +127,17 @@ resource "aws_vpc_security_group_ingress_rule" "alb_http" {
   from_port         = 80
   to_port           = 80
   ip_protocol       = "tcp"
-  description       = "HTTP from an allowed CIDR"
+  description       = "HTTP from an allowed CIDR (redirected to HTTPS with a domain)"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_https" {
+  count             = local.https ? nonsensitive(length(var.allowed_cidrs)) : 0
+  security_group_id = aws_security_group.alb.id
+  cidr_ipv4         = var.allowed_cidrs[count.index]
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+  description       = "HTTPS from an allowed CIDR"
 }
 
 locals {

@@ -50,6 +50,12 @@ variable "github_oidc_sub_prefix" {
   }
 }
 
+variable "domain_name" {
+  description = "The demo's domain for HTTPS, e.g. demo.example.com (the stack's domain_name). Empty: no certificate."
+  type        = string
+  default     = ""
+}
+
 variable "create_github_oidc_provider" {
   description = "An account has at most one GitHub OIDC provider; set false if it already has one."
   type        = bool
@@ -261,6 +267,37 @@ resource "aws_iam_role" "github_terraform" {
 resource "aws_iam_role_policy_attachment" "github_terraform" {
   role       = aws_iam_role.github_terraform.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+# --- HTTPS certificate (ACM, free) for the demo's domain ---
+
+# Here rather than in the stack: it's issued once and kept when the stack is torn down. Its DNS is elsewhere, so add
+# the validation record (the certificate_validation_record output) at your DNS provider once; ACM then issues it and
+# renews it by itself while the record stays. The stack looks it up by domain.
+resource "aws_acm_certificate" "demo" {
+  count             = var.domain_name != "" ? 1 : 0
+  domain_name       = var.domain_name
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+output "certificate_validation_record" {
+  description = "Add this CNAME at your DNS provider; the certificate is issued a few minutes later."
+  value = var.domain_name != "" ? {
+    for option in aws_acm_certificate.demo[0].domain_validation_options : option.domain_name => {
+      name  = option.resource_record_name
+      type  = option.resource_record_type
+      value = option.resource_record_value
+    }
+  } : null
+}
+
+output "certificate_status" {
+  description = "PENDING_VALIDATION until the record is found, then ISSUED (re-run `terraform apply` or `terraform refresh` to update)."
+  value       = var.domain_name != "" ? aws_acm_certificate.demo[0].status : null
 }
 
 # --- For the GitHub repository's Actions variables ---
