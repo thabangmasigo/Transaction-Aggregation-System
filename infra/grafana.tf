@@ -157,7 +157,7 @@ resource "aws_lb_target_group" "grafana" {
 }
 
 resource "aws_lb_listener_rule" "grafana" {
-  listener_arn = aws_lb_listener.http.arn
+  listener_arn = local.public_listener_arn
   priority     = 10
 
   action {
@@ -208,7 +208,7 @@ resource "aws_ecs_task_definition" "grafana" {
       mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }]
       environment = [
         { name = "GF_PATHS_PROVISIONING", value = "/config/provisioning" },
-        { name = "GF_SERVER_ROOT_URL", value = "http://${aws_lb.api.dns_name}/grafana/" },
+        { name = "GF_SERVER_ROOT_URL", value = "${local.public_url}/grafana/" },
         { name = "GF_SERVER_SERVE_FROM_SUB_PATH", value = "true" },
         { name = "GF_AUTH_SIGV4_AUTH_ENABLED", value = "true" },
         { name = "GF_AUTH_ANONYMOUS_ENABLED", value = "true" },

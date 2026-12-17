@@ -72,7 +72,7 @@ deploy it for demos and tests and tear it down afterwards.
 | API, worker | ECS Fargate (ARM64), 0.5 vCPU / 1 GB tasks |
 | API autoscaling | 1-4 tasks, on CPU (60%) and requests per task |
 | Worker autoscaling | 1-6 tasks, on its consumer lag on `transaction-events` (kafka-exporter's, published to CloudWatch by the collector) |
-| Ingress | Application Load Balancer to the API and Grafana (`/grafana`), HTTP, from `allowed_cidrs` only |
+| Ingress | Application Load Balancer to the API and Grafana (`/grafana`), from `allowed_cidrs` only. With a domain (`DOMAIN_NAME`): HTTPS with a free ACM certificate, HTTP redirected; without: plain HTTP on the load balancer's own name |
 | Kafka | One KRaft broker (the same `apache/kafka` image and settings as locally) on a `t4g.small` EC2 instance, topics on a separate EBS volume that survives instance replacement; inside the VPC only, plaintext; shell through SSM Session Manager |
 | Postgres | RDS PostgreSQL 17, `db.t4g.micro`, single-AZ |
 | Files | S3 bucket; the worker uses its task role (no access keys) |
@@ -117,10 +117,14 @@ Once:
    `github_oidc_sub_prefix`: the repository's `sub_claim_prefix` from
    `curl -s https://api.github.com/repos/<owner>/<repo>/actions/oidc/customization/sub` (newer repositories use
    immutable subjects with owner and repository ids).
-4. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`.
-5. In GitHub, Settings > Environments: create **`aws`**, add yourself as a required reviewer, and limit its
+4. For HTTPS, also set `domain_name` there, e.g. `demo.example.com`, a subdomain of a domain you own (optional).
+5. `terraform -chdir=infra/bootstrap init && terraform -chdir=infra/bootstrap apply`. With a domain, add the
+   `certificate_validation_record` output's CNAME at your DNS provider; ACM issues the certificate a few minutes
+   later (`terraform -chdir=infra/bootstrap apply` again shows `certificate_status: ISSUED`) and renews it by itself
+   while the record stays. Deploy only after it's issued: the stack looks the certificate up.
+6. In GitHub, Settings > Environments: create **`aws`**, add yourself as a required reviewer, and limit its
    deployment branches to `main`.
-6. Settings > Secrets and variables > Actions. No AWS keys are stored anywhere: each run gets a short-lived
+7. Settings > Secrets and variables > Actions. No AWS keys are stored anywhere: each run gets a short-lived
    OIDC token from GitHub naming this repository, and AWS exchanges it for temporary credentials of the bootstrap's
    roles, which trust only this repository. These settings say which roles, bucket and region, plus the stack's
    inputs (the bootstrap values come from `terraform -chdir=infra/bootstrap output`):
@@ -133,6 +137,7 @@ Once:
    | Variable | `TF_STATE_BUCKET` | bootstrap output `TF_STATE_BUCKET` | deploy |
    | Secret | `ALLOWED_CIDRS` | JSON list of who may call the API, e.g. `["203.0.113.7/32"]` (your IP: `curl -s https://checkip.amazonaws.com`) | deploy |
    | Secret | `ALERT_EMAIL` | where alerts and budget warnings go | deploy |
+   | Variable, optional | `DOMAIN_NAME` | the bootstrap's `domain_name`, for HTTPS | deploy |
 
    The two secrets are also sensitive in Terraform, so the public run logs and plans don't show them. Both
    workflows check these first and name anything missing.
@@ -151,13 +156,14 @@ Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow w
 State is in the bootstrap's S3 bucket, so local runs work too:
 `terraform -chdir=infra init -backend-config=bucket=<TF_STATE_BUCKET> -backend-config=region=<region>`.
 
-Then confirm the SNS subscription email, call the API at the `api_url` output, and open Grafana at `grafana_url`
+With a domain, after the first deploy add the `dns_record` output at your DNS provider (a CNAME from your domain to
+the load balancer). Then confirm the SNS subscription email, call the API at the `api_url` output, and open Grafana at `grafana_url`
 (anyone allowed can view; sign in as `admin` with the password from the `grafana_admin_password_parameter` output to
 change things). Input files go in the `files_bucket` output, announced by a file event with their `s3://` location.
 Kafka is only reachable inside the VPC,
 so the generator scripts can't publish events to it from your machine: run them from inside the VPC (for example as
 a one-off ECS task), which this PoC doesn't automate yet. The cost trade-offs (public subnets instead of NAT, a single
-Kafka broker, a single-AZ database, plain HTTP) are listed in `The Journey/MVP Assumptions.md`.
+Kafka broker, a single-AZ database, plain HTTP without a domain) are listed in `The Journey/MVP Assumptions.md`.
 
 ## Code style
 
