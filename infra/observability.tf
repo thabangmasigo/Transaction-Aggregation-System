@@ -194,12 +194,12 @@ resource "aws_ecs_service" "collector" {
 
 # --- Load balancer health, independent of the metrics pipeline ---
 
-resource "aws_cloudwatch_metric_alarm" "api_unhealthy" {
-  alarm_name          = "${local.name}-api-unhealthy"
-  alarm_description   = "No healthy API task behind the load balancer"
+resource "aws_cloudwatch_metric_alarm" "gateway_unhealthy" {
+  alarm_name          = "${local.name}-gateway-unhealthy"
+  alarm_description   = "No healthy gateway task behind the load balancer: users can't reach the demo"
   namespace           = "AWS/ApplicationELB"
   metric_name         = "HealthyHostCount"
-  dimensions          = { LoadBalancer = aws_lb.api.arn_suffix, TargetGroup = aws_lb_target_group.api.arn_suffix }
+  dimensions          = { LoadBalancer = aws_lb.api.arn_suffix, TargetGroup = aws_lb_target_group.gateway.arn_suffix }
   statistic           = "Minimum"
   period              = 60
   evaluation_periods  = 3

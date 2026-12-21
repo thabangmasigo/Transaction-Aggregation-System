@@ -74,6 +74,15 @@ class S3FileStore implements FileStore, DisposableBean {
 	}
 
 	@Override
+	public void write(final S3Location location, final InputStream content, final long length, final String contentType,
+			final Map<String, String> metadata) {
+		this.s3.putObject((request) -> request.bucket(location.bucket())
+			.key(location.key())
+			.contentType(contentType)
+			.metadata(metadata), RequestBody.fromInputStream(content, length));
+	}
+
+	@Override
 	public void destroy() {
 		this.s3.close();
 	}

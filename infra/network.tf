@@ -113,6 +113,18 @@ resource "aws_security_group" "kafka" {
   vpc_id      = aws_vpc.this.id
 }
 
+resource "aws_security_group" "gateway" {
+  name        = "${local.name}-gateway"
+  description = "Gateway tasks (UI, login, API proxy)"
+  vpc_id      = aws_vpc.this.id
+}
+
+resource "aws_security_group" "keycloak" {
+  name        = "${local.name}-keycloak"
+  description = "Keycloak tasks (users and login)"
+  vpc_id      = aws_vpc.this.id
+}
+
 resource "aws_security_group" "grafana" {
   name        = "${local.name}-grafana"
   description = "Grafana task"
@@ -143,11 +155,19 @@ resource "aws_vpc_security_group_ingress_rule" "alb_https" {
 locals {
   # [security group, port, source security group, description]
   service_ingress = {
-    api_from_alb          = [aws_security_group.api.id, 8080, aws_security_group.alb.id, "API from the load balancer"]
-    api_health_from_alb   = [aws_security_group.api.id, 8090, aws_security_group.alb.id, "Health checks"]
+    api_from_gateway      = [aws_security_group.api.id, 8080, aws_security_group.gateway.id, "Aggregation queries from the gateway"]
     api_from_worker       = [aws_security_group.api.id, 8080, aws_security_group.worker.id, "Batches from the worker"]
     api_mgmt_from_coll    = [aws_security_group.api.id, 8090, aws_security_group.collector.id, "Metrics and health"]
     worker_from_collector = [aws_security_group.worker.id, 8081, aws_security_group.collector.id, "Metrics and health"]
+    worker_from_gateway   = [aws_security_group.worker.id, 8081, aws_security_group.gateway.id, "File API from the gateway"]
+    gateway_from_alb      = [aws_security_group.gateway.id, 8000, aws_security_group.alb.id, "UI and APIs from the load balancer"]
+    gateway_health_alb    = [aws_security_group.gateway.id, 8001, aws_security_group.alb.id, "Health checks"]
+    db_from_gateway       = [aws_security_group.db.id, 5432, aws_security_group.gateway.id, "Postgres (sessions) from the gateway"]
+    keycloak_from_alb     = [aws_security_group.keycloak.id, 8080, aws_security_group.alb.id, "Login pages from the load balancer"]
+    keycloak_health_alb   = [aws_security_group.keycloak.id, 9000, aws_security_group.alb.id, "Health checks"]
+    keycloak_from_gateway = [aws_security_group.keycloak.id, 8080, aws_security_group.gateway.id, "Tokens and keys, for the gateway"]
+    keycloak_from_worker  = [aws_security_group.keycloak.id, 8080, aws_security_group.worker.id, "Signing keys, for the worker"]
+    db_from_keycloak      = [aws_security_group.db.id, 5432, aws_security_group.keycloak.id, "Postgres from Keycloak"]
     db_from_api           = [aws_security_group.db.id, 5432, aws_security_group.api.id, "Postgres from the API"]
     db_from_worker        = [aws_security_group.db.id, 5432, aws_security_group.worker.id, "Postgres from the worker"]
     kafka_from_worker     = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
@@ -176,6 +196,8 @@ resource "aws_vpc_security_group_egress_rule" "all" {
     collector = aws_security_group.collector.id
     grafana   = aws_security_group.grafana.id
     kafka     = aws_security_group.kafka.id
+    gateway   = aws_security_group.gateway.id
+    keycloak  = aws_security_group.keycloak.id
   }
   security_group_id = each.value
   cidr_ipv4         = "0.0.0.0/0"

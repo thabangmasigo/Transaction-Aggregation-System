@@ -87,6 +87,12 @@ public class TrackedFile {
 
 	private boolean cancelRequested;
 
+	/** Who submitted it, when known; the file API shows users their own files. */
+	private String submittedBy;
+
+	/** Its size in bytes, when known. */
+	private Long sizeBytes;
+
 	@Version
 	private long version;
 
@@ -142,6 +148,8 @@ public class TrackedFile {
 		this.receivedAt = received.receivedAt();
 		this.updatedAt = received.receivedAt();
 		this.errors = new ArrayList<>(received.errors());
+		this.submittedBy = received.submittedBy();
+		this.sizeBytes = received.sizeBytes();
 	}
 
 	void start(final Instant now) {
@@ -328,6 +336,14 @@ public class TrackedFile {
 
 	public boolean cancelRequested() {
 		return this.cancelRequested;
+	}
+
+	public String submittedBy() {
+		return this.submittedBy;
+	}
+
+	public Long sizeBytes() {
+		return this.sizeBytes;
 	}
 
 }

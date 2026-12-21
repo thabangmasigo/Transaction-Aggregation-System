@@ -17,7 +17,8 @@ import jakarta.validation.constraints.Size;
  *   "sourceSystem": "CORE_BANKING",
  *   "businessDate": "2026-10-01",
  *   "format": "CSV",
- *   "expectedRecordCount": 33119
+ *   "expectedRecordCount": 33119,
+ *   "sizeBytes": 2684160
  * }
  * </pre>
  *
@@ -31,13 +32,16 @@ import jakarta.validation.constraints.Size;
  * @param expectedRecordCount when the sender knows it, checked against the records read
  * @param action {@code SUBMIT} (the default) to process the file, or {@code CANCEL} to
  * stop processing the file with this id; a cancel event needs only the file id
+ * @param submittedBy who submitted the file, when known (a user's id for files uploaded
+ * through the file API, which shows each user their own files)
+ * @param sizeBytes the file's size in bytes, when the sender knows it
  */
 public record FileEvent(
 		@NotBlank @Size(max = 100) @Pattern(regexp = "[A-Za-z0-9._:-]+",
 				message = "may only contain letters, digits and . _ : -") String fileId,
 		@Pattern(regexp = "s3://[^/]+/.+", message = "must be an s3://bucket/key location") String location,
 		@Size(max = 255) String fileName, @Size(max = 50) String sourceSystem, LocalDate businessDate, String format,
-		@Min(0) Long expectedRecordCount, Action action) {
+		@Min(0) Long expectedRecordCount, Action action, @Size(max = 255) String submittedBy, @Min(0) Long sizeBytes) {
 
 	public enum Action {
 

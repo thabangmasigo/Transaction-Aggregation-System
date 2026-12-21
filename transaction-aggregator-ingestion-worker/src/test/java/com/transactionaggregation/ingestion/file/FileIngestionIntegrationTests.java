@@ -42,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -51,8 +52,10 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.ResourceAccessException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +63,11 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = { "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
@@ -71,6 +79,7 @@ import static org.mockito.BDDMockito.given;
 		"transaction-aggregator.files.leadership.renew-interval=200ms" })
 // No topics here and no auto-creation: the worker creates the topics it owns.
 @EmbeddedKafka(brokerProperties = "auto.create.topics.enable=false")
+@AutoConfigureMockMvc
 class FileIngestionIntegrationTests {
 
 	private static final String HEADER = "transaction_id,customer_id,amount,currency\n";
@@ -104,6 +113,9 @@ class FileIngestionIntegrationTests {
 
 	@Autowired
 	private InMemoryFileStore store;
+
+	@Autowired
+	private MockMvc mvc;
 
 	@MockitoBean
 	private AggregationApiClient api;
@@ -177,6 +189,45 @@ class FileIngestionIntegrationTests {
 		assertThat(outcome.get("recordsCreated").asLong()).isEqualTo(3);
 		assertThat(outcome.get("badRecords").asLong()).isEqualTo(2);
 		assertThat(outcome.get("badFile").stringValue()).isEqualTo(badFile);
+	}
+
+	@Test
+	void processesAFileUploadedThroughTheFileApiAndShowsItOnlyToWhoUploadedIt() throws Exception {
+		String content = HEADER + """
+				t1,CUST1,10.00,ZAR
+				t2,CUST2,-5.00,ZAR
+				""";
+		String created = this.mvc
+			.perform(multipart("/api/v1/files")
+				.file(new MockMultipartFile("file", "october.csv", "text/csv",
+						content.getBytes(StandardCharsets.UTF_8)))
+				.param("expectedRecordCount", "2")
+				.with(jwt().jwt((token) -> token.subject("alice"))))
+			.andExpect(status().isCreated())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		String fileId = this.jsonMapper.readTree(created).get("fileId").stringValue();
+		assertThat(this.store.get("s3://transaction-files/incoming/" + fileId + "/october.csv")).isEqualTo(content);
+
+		TrackedFile completed = awaitState(fileId, FileState.COMPLETED);
+		assertThat(completed.submittedBy()).isEqualTo("alice");
+		assertThat(sentIds()).containsExactly("t1", "t2");
+		this.mvc.perform(get("/api/v1/files/" + fileId).with(jwt().jwt((token) -> token.subject("alice"))))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.state").value("COMPLETED"))
+			.andExpect(jsonPath("$.progress").value(100))
+			.andExpect(jsonPath("$.recordsRead").value(2))
+			.andExpect(jsonPath("$.badRecords").value(1))
+			.andExpect(jsonPath("$.sizeBytes").value(content.getBytes(StandardCharsets.UTF_8).length))
+			.andExpect(jsonPath("$.badFileAvailable").value(true));
+		this.mvc.perform(get("/api/v1/files").with(jwt().jwt((token) -> token.subject("alice"))))
+			.andExpect(jsonPath("$.files[0].fileId").value(fileId))
+			.andExpect(jsonPath("$.files[0].sizeBytes").value(content.getBytes(StandardCharsets.UTF_8).length));
+		this.mvc.perform(get("/api/v1/files").with(jwt().jwt((token) -> token.subject("bob"))))
+			.andExpect(jsonPath("$.totalElements").value(0));
+		this.mvc.perform(get("/api/v1/files/" + fileId).with(jwt().jwt((token) -> token.subject("bob"))))
+			.andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -739,6 +790,17 @@ class FileIngestionIntegrationTests {
 		public void write(final S3Location location, final byte[] content, final String contentType,
 				final Map<String, String> metadata) {
 			this.contents.put(location.toString(), content);
+		}
+
+		@Override
+		public void write(final S3Location location, final InputStream content, final long length,
+				final String contentType, final Map<String, String> metadata) {
+			try {
+				this.contents.put(location.toString(), content.readAllBytes());
+			}
+			catch (java.io.IOException ex) {
+				throw new java.io.UncheckedIOException(ex);
+			}
 		}
 
 	}

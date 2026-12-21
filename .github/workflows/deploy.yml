@@ -4,8 +4,8 @@
 # release. The rest of observability/ is local-only configuration.
 # Run by hand from the Actions tab: to deploy a release, or to tear everything down.
 #
-# Release: a tag from the images workflow (a release, e.g. v0.1.3, or a PR's draft, e.g. v0.1.4-pr.14), naming both
-# services' images. Empty: the deployed release, or on the first deploy the latest published one.
+# Release: a tag from the images workflow (a release, e.g. v0.1.3, or a PR's draft, e.g. v0.1.4-pr.14), naming every
+# service's image. Empty: the deployed release, or on the first deploy the latest published one.
 #
 # Repository settings (see "Deploying to AWS" in the README):
 #   variables AWS_REGION, AWS_TERRAFORM_ROLE_ARN, TF_STATE_BUCKET; optional DOMAIN_NAME (HTTPS), ECR_REPOSITORY_PREFIX
@@ -20,6 +20,7 @@ on:
       - "!infra/bootstrap/**"
       - observability/prometheus/alerts.yml
       - observability/grafana/dashboards/**
+      - keycloak/**
   workflow_dispatch:
     inputs:
       action:
@@ -133,7 +134,7 @@ jobs:
             exit 1
           fi
           if [ "$ACTION" != destroy ]; then
-            for service in transaction-aggregation-api transaction-aggregator-ingestion-worker; do
+            for service in transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway; do
               if ! aws ecr describe-images --repository-name "$PREFIX/$service" --image-ids "imageTag=$release" >/dev/null 2>&1; then
                 echo "::error::$PREFIX/$service has no image tagged $release. Is it a release from the images workflow?"
                 exit 1

@@ -7,8 +7,8 @@ output "release" {
   value       = var.release
 }
 
-output "api_url" {
-  description = "The API, through the load balancer."
+output "url" {
+  description = "The demo: sign in as demo or admin (passwords: keycloak_secret_parameters)."
   value       = local.public_url
 }
 
@@ -48,4 +48,9 @@ output "grafana_url" {
 output "grafana_admin_password_parameter" {
   description = "aws ssm get-parameter --with-decryption --name <this> --query Parameter.Value --output text"
   value       = aws_ssm_parameter.grafana_admin_password.name
+}
+
+output "keycloak_secret_parameters" {
+  description = "SSM parameters with the demo users' and Keycloak admin's passwords: aws ssm get-parameter --with-decryption --name <one> --query Parameter.Value --output text"
+  value       = { for name, parameter in aws_ssm_parameter.keycloak : name => parameter.name if name != "gateway-client-secret" }
 }

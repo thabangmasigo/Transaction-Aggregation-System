@@ -12,6 +12,14 @@ secrets:
     file: ./secrets/s3_secret_access_key
   grafana_admin_password:
     file: ./secrets/grafana_admin_password
+  keycloak_admin_password:
+    file: ./secrets/keycloak_admin_password
+  gateway_client_secret:
+    file: ./secrets/gateway_client_secret
+  demo_user_password:
+    file: ./secrets/demo_user_password
+  demo_admin_password:
+    file: ./secrets/demo_admin_password
 
 services:
   postgres:
@@ -76,6 +84,10 @@ services:
       S3_ENDPOINT: http://s3:9090
       S3_PATH_STYLE_ACCESS: "true"
       AWS_REGION: af-south-1
+      # The file API checks users' tokens: issued by Keycloak as browsers see it, signed with keys fetched from it
+      # inside the network.
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/transaction-aggregation
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/transaction-aggregation/protocol/openid-connect/certs
     secrets:
       - source: postgres_password
         target: spring.datasource.password
@@ -110,6 +122,74 @@ services:
       - "8090:8090"
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # --- Demo UI: sign in at http://localhost:8000 as demo or admin (passwords in secrets/demo_*_password) ---
+
+  # Users and login (OpenID Connect). The realm, its gateway client and its demo users are imported on first start
+  # from keycloak/; values in ${...} come from the environment, here from the secrets. Admin console:
+  # http://localhost:8180/admin (admin, secrets/keycloak_admin_password).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        export KC_BOOTSTRAP_ADMIN_PASSWORD="$$(< /run/secrets/keycloak_admin_password)"
+        export GATEWAY_CLIENT_SECRET="$$(< /run/secrets/gateway_client_secret)"
+        export DEMO_USER_PASSWORD="$$(< /run/secrets/demo_user_password)"
+        export DEMO_ADMIN_PASSWORD="$$(< /run/secrets/demo_admin_password)"
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # Browsers reach it here; the gateway and the worker reach it as keycloak:8080, and tokens still name this one.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      GATEWAY_URL: http://localhost:8000
+    secrets:
+      - keycloak_admin_password
+      - gateway_client_secret
+      - demo_user_password
+      - demo_admin_password
+    volumes:
+      # On the image's own data folder, so the volume gets its owner (the keycloak user).
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/realm-transaction-aggregation.json:/opt/keycloak/data/import/realm-transaction-aggregation.json:ro
+    ports:
+      - "127.0.0.1:8180:8080"
+    healthcheck:
+      # The image has no curl: ask the management port with bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          && grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # The only way in for users: serves the UI, signs them in with Keycloak, and proxies /api/** to the worker and the
+  # API with the user's access token. Keeps sessions (and tokens) in its own schema (gateway).
+  transaction-aggregation-gateway:
+    build: ./transaction-aggregation-gateway
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/transactions
+      DB_USERNAME: transactions
+      KEYCLOAK_PUBLIC_URL: http://localhost:8180/realms/transaction-aggregation
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/transaction-aggregation
+      WORKER_URL: http://transaction-aggregator-ingestion-worker:8081
+      API_URL: http://transaction-aggregation-api:8080
+    secrets:
+      - source: postgres_password
+        target: spring.datasource.password
+      - source: gateway_client_secret
+        target: spring.security.oauth2.client.registration.keycloak.client-secret
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
   # S3-compatible store for local runs (Adobe S3Mock). Input files and bad-transactions files live in the
@@ -189,6 +269,7 @@ services:
 volumes:
   postgres-data:
   kafka-data:
+  keycloak-data:
   prometheus-data:
   grafana-data:
   s3-data:

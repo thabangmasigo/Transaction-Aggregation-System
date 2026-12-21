@@ -63,7 +63,7 @@ variable "create_github_oidc_provider" {
 }
 
 locals {
-  services = ["transaction-aggregation-api", "transaction-aggregator-ingestion-worker"]
+  services = ["transaction-aggregation-api", "transaction-aggregator-ingestion-worker", "transaction-aggregation-gateway"]
   oidc_url = "token.actions.githubusercontent.com"
 }
 

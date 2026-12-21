@@ -44,6 +44,16 @@ variable "api_max_tasks" {
   default = 4
 }
 
+variable "gateway_min_tasks" {
+  type    = number
+  default = 1
+}
+
+variable "gateway_max_tasks" {
+  type    = number
+  default = 3
+}
+
 variable "worker_min_tasks" {
   type    = number
   default = 1
