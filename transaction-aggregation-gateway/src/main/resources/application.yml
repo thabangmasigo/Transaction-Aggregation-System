@@ -1,0 +1,101 @@
+server:
+  port: ${SERVER_PORT:8000}
+  # Behind the load balancer (which terminates HTTPS): take the scheme and host from its X-Forwarded-* headers, so
+  # login redirects and links use the public address.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        same-site: lax
+        # true when served over HTTPS (AWS with a domain).
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets).
+    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
+  application:
+    name: transaction-aggregation-gateway
+  # Sessions (and the users' tokens in them) are kept in the database, schema gateway, so any instance can serve any
+  # user.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
+    username: ${DB_USERNAME:transactions}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: gateway
+  flyway:
+    schemas: gateway
+    default-schema: gateway
+  session:
+    jdbc:
+      # Flyway creates the tables (db/migration).
+      initialize-schema: never
+  servlet:
+    multipart:
+      # Uploads pass through to the worker as they are, not parsed here.
+      enabled: false
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: gateway
+            # From the secret file spring.security.oauth2.client.registration.keycloak.client-secret.
+            client-secret: ${GATEWAY_CLIENT_SECRET:}
+            authorization-grant-type: authorization_code
+            # Where Keycloak sends the browser back to; must match the realm's gateway client (keycloak/).
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: openid,profile,email
+        # Set out endpoint by endpoint instead of discovered from the issuer: the browser reaches Keycloak at its public
+        # address (KEYCLOAK_PUBLIC_URL), the gateway at an internal one (KEYCLOAK_INTERNAL_URL).
+        provider:
+          keycloak:
+            authorization-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/auth
+            token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/token
+            jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/certs
+            user-info-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/userinfo
+            user-name-attribute: preferred_username
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # The user's access token goes along (TokenRelay, refreshed when it expires); their session cookie doesn't.
+          routes:
+            - id: files
+              uri: ${WORKER_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/files/**
+              filters:
+                - TokenRelay=
+                - RemoveRequestHeader=Cookie
+            - id: transactions
+              uri: ${API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/v1/transactions/**
+              filters:
+                - TokenRelay=
+                - RemoveRequestHeader=Cookie
+
+gateway:
+  keycloak:
+    end-session-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/logout
+
+management:
+  # Health and metrics on their own port, which the load balancer doesn't route to.
+  server:
+    port: ${MANAGEMENT_PORT:8001}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

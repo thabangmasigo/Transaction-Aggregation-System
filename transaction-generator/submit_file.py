@@ -103,7 +103,8 @@ def main(argv=None):
         upload(args.s3, args.bucket, key, args.file)
     except urllib.error.URLError as ex:
         sys.exit(f"Upload to {args.s3} failed ({ex}). Is the stack running?")
-    event = {"fileId": file_id, "location": f"s3://{args.bucket}/{key}", "fileName": args.file.name}
+    event = {"fileId": file_id, "location": f"s3://{args.bucket}/{key}", "fileName": args.file.name,
+             "sizeBytes": args.file.stat().st_size}
     if args.source_system:
         event["sourceSystem"] = args.source_system
     if args.business_date:

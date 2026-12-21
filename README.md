@@ -5,13 +5,16 @@ A proof of concept for a transaction aggregation system
 
 | Service | Port | Role |
 |---|---|---|
-| `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries; the only service with database access (PostgreSQL) |
-| `transaction-aggregator-ingestion-worker` | 8081 (actuator only) | Ingests transactions into the API from two sources: transaction events on Kafka, and files in S3 announced by file events. Tracks files in its own `file_ingestion` schema |
-| `postgres` | 5432 (this machine only) | Transaction storage (schema `public`, only the API) and file tracking (schema `file_ingestion`, only the worker) |
+| `transaction-aggregation-gateway` | 8000 (UI and APIs), 8001 (actuator) | The way in for users: the demo UI, sign-in with Keycloak, and the APIs proxied with the user's token. Sessions in its own `gateway` schema |
+| `keycloak` | 8180 (this machine only) | Users and login (OpenID Connect): realm `transaction-aggregation` with the demo users |
+| `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries |
+| `transaction-aggregator-ingestion-worker` | 8081 (file API and actuator) | Ingests transactions into the API from three sources: transaction events on Kafka, files in S3 announced by file events, and files uploaded through its file API. Tracks files in its own `file_ingestion` schema |
+| `postgres` | 5432 (this machine only) | Transaction storage (schema `public`, only the API), file tracking (schema `file_ingestion`, only the worker) and the gateway's sessions (schema `gateway`) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
 | `s3` | 9000 (host), 9090 (in-network) | S3-compatible store for local runs (Adobe S3Mock): input and bad-transactions files |
 
-The services are Spring Boot 4.1 on Java 25.
+The services are Spring Boot 4.1 on Java 25; the gateway is Spring Boot 4.2 with Spring Cloud Gateway 2026.0, and its UI
+React with TypeScript (Vite).
 
 Test data: `transaction-generator/` generates synthetic transactions to a file, see its [README](transaction-generator/README.md).
 To run a file through the pipeline, submit it as a file with the temporary `transaction-generator/submit_file.py`, or
@@ -21,11 +24,60 @@ publish its records as transaction events with `transaction-generator/publish_to
 ## Running
 
 ```sh
-scripts/init-secrets.sh        # once: creates the git-ignored secrets/ folder with random values
+scripts/init-secrets.sh        # once, and again after pulling new secrets: creates missing ones with random values
 docker compose up -d --build
 ```
 
-**Secrets** (database and Grafana passwords, S3 credentials) are Docker Compose secrets: one file each in `secrets/`,
+### Demo UI
+
+Open **http://localhost:8000** and sign in as `demo` (password: `cat secrets/demo_user_password`), or as `admin`
+(`secrets/demo_admin_password`), who sees every user's files.
+
+- **Files**: your uploads, newest first, with their status and progress; refreshes while any is still going.
+- **Upload**: drop a `.csv` or `.jsonl` file (e.g. from `transaction-generator/`), optionally with its source system,
+  business date and expected record count (which shows progress in percent). It's queued at once and processed in
+  turn, like a file announced by a file event.
+- **A file's page**: live status and progress (records sent, stored, duplicates, bad records), the stages it went
+  through, why it failed or was rejected, retries in progress, the bad-transactions file to download, and Cancel.
+
+How it fits together:
+
+```
+browser ──▶ gateway :8000 ──▶ worker  /api/v1/files/**          (checks the user's token again)
+               │   └────────▶ API     /api/v1/transactions/**
+               └─ sign-in ──▶ keycloak :8180 (realm transaction-aggregation)
+```
+
+- The **gateway** is the only way in. It signs users in with Keycloak (OpenID Connect, authorization code) and keeps
+  their tokens on the server; the browser only gets an HttpOnly session cookie (sessions are in Postgres, schema
+  `gateway`, so instances share them). Unauthenticated API calls get 401, pages redirect to the login. It proxies
+  `/api/v1/files/**` to the worker and `/api/v1/transactions/**` to the API, with the user's access token and without
+  their cookies. Changes need the CSRF token (the UI sends the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`). Signing
+  out ends the Keycloak session too.
+- **Keycloak** imports the realm from `keycloak/realm-transaction-aggregation.json` on first start: the `gateway`
+  client, the roles `user` and `admin`, and the demo users. The `${...}` values in it come from the secrets.
+  Admin console: http://localhost:8180/admin (`admin`, `secrets/keycloak_admin_password`). The realm is only imported
+  into an empty Keycloak; to re-import after editing the file, `docker compose rm -sf keycloak` and remove its
+  `keycloak-data` volume.
+- The **worker's file API** checks the token itself (its signature, against Keycloak's keys, and its issuer) and
+  records who uploaded each file (the token's subject). Users see only their own files; `admin` sees all. Someone
+  else's file answers 404.
+
+| Method | Path (through the gateway) | |
+|---|---|---|
+| `POST` | `/api/v1/files` | Upload (multipart: `file`, optional `sourceSystem`, `businessDate`, `expectedRecordCount`); 201 with the file |
+| `GET` | `/api/v1/files?page=0&size=20` | The user's files, newest first |
+| `GET` | `/api/v1/files/{fileId}` | One file: state, progress, counts, errors, retries |
+| `GET` | `/api/v1/files/{fileId}/bad-records` | Its bad-transactions file |
+| `POST` | `/api/v1/files/{fileId}/cancel` | Cancel (at once if queued, at the next checkpoint if processing) |
+| `GET` | `/api/me` | The signed-in user and their roles (the gateway's own) |
+
+To work on the UI alone: `cd transaction-aggregation-gateway/ui && npm install && npm run dev` serves it on
+http://localhost:5173, proxying to the gateway on 8000 (sign in there first). `npm run check` type-checks and lints;
+the gateway's Maven build runs both and builds the UI into its jar (`-Dui.skip` to leave it out).
+
+**Secrets** (database, Grafana and Keycloak passwords, the gateway's client secret, the demo users' passwords, S3
+credentials) are Docker Compose secrets: one file each in `secrets/`,
 which is git-ignored (`secrets.example/` lists them). Each is mounted read-only under `/run/secrets` in only the
 services that need it, never put in the environment, so `docker compose config` and `docker inspect` don't show them.
 The API and worker read theirs as Spring configuration (`spring.config.import: configtree`), the file name being the
@@ -64,15 +116,17 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
 ## Deploying to AWS
 
 A PoC deployment with Terraform (`infra/`), sized for a small budget and the AWS free plan, which doesn't offer MSK
-or Amazon Managed Grafana: Kafka and Grafana are self-hosted. Always on, it costs roughly **$110-120 a month**, so
-deploy it for demos and tests and tear it down afterwards.
+or Amazon Managed Grafana: Kafka, Grafana and Keycloak are self-hosted. Always on, it costs roughly **$140-150 a
+month**, so deploy it for demos and tests and tear it down afterwards.
 
 | Concern | AWS |
 |---|---|
-| API, worker | ECS Fargate (ARM64), 0.5 vCPU / 1 GB tasks |
-| API autoscaling | 1-4 tasks, on CPU (60%) and requests per task |
+| Gateway, API, worker, Keycloak | ECS Fargate (ARM64), 0.5 vCPU / 1 GB tasks |
+| Gateway autoscaling | 1-3 tasks, on CPU (60%) and requests per task |
+| API autoscaling | 1-4 tasks, on CPU (60%); reached only by the gateway and the worker |
 | Worker autoscaling | 1-6 tasks, on its consumer lag on `transaction-events` (kafka-exporter's, published to CloudWatch by the collector) |
-| Ingress | Application Load Balancer to the API and Grafana (`/grafana`), from `allowed_cidrs` only. With a domain (`DOMAIN_NAME`): HTTPS with a free ACM certificate, HTTP redirected; without: plain HTTP on the load balancer's own name |
+| Ingress | Application Load Balancer to the gateway (the demo UI and the APIs), Keycloak (`/auth`) and Grafana (`/grafana`), from `allowed_cidrs` only. With a domain (`DOMAIN_NAME`): HTTPS with a free ACM certificate, HTTP redirected; without: plain HTTP on the load balancer's own name |
+| Login | Keycloak (one task, data in RDS schema `keycloak`), the realm imported from `keycloak/` on first start; its secrets and the demo users' passwords generated into SSM (`keycloak_secret_parameters` output) |
 | Kafka | One KRaft broker (the same `apache/kafka` image and settings as locally) on a `t4g.small` EC2 instance, topics on a separate EBS volume that survives instance replacement; inside the VPC only, plaintext; shell through SSM Session Manager |
 | Postgres | RDS PostgreSQL 17, `db.t4g.micro`, single-AZ |
 | Files | S3 bucket; the worker uses its task role (no access keys) |
@@ -157,9 +211,10 @@ State is in the bootstrap's S3 bucket, so local runs work too:
 `terraform -chdir=infra init -backend-config=bucket=<TF_STATE_BUCKET> -backend-config=region=<region>`.
 
 With a domain, after the first deploy add the `dns_record` output at your DNS provider (a CNAME from your domain to
-the load balancer). Then confirm the SNS subscription email, call the API at the `api_url` output, and open Grafana at `grafana_url`
-(anyone allowed can view; sign in as `admin` with the password from the `grafana_admin_password_parameter` output to
-change things). Input files go in the `files_bucket` output, announced by a file event with their `s3://` location.
+the load balancer). Then confirm the SNS subscription email, open the demo at the `url` output and sign in as `demo`
+(its password: `aws ssm get-parameter --with-decryption --name <keycloak_secret_parameters.demo-user-password>
+--query Parameter.Value --output text`), and open Grafana at `grafana_url` (anyone allowed can view; sign in as
+`admin` with the password from the `grafana_admin_password_parameter` output to change things). Input files go in the `files_bucket` output, announced by a file event with their `s3://` location.
 Kafka is only reachable inside the VPC,
 so the generator scripts can't publish events to it from your machine: run them from inside the VPC (for example as
 a one-off ECS task), which this PoC doesn't automate yet. The cost trade-offs (public subnets instead of NAT, a single
@@ -286,11 +341,13 @@ A file event on `transaction-files`, keyed by file id, announces a file to inges
   "sourceSystem": "CORE_BANKING",
   "businessDate": "2026-10-01",
   "format": "CSV",
-  "expectedRecordCount": 33119
+  "expectedRecordCount": 33119,
+  "sizeBytes": 2684160
 }
 ```
 
 Only `fileId` and `location` are required; `format` (`CSV` with a header row, or `JSONL`) defaults from the file name.
+`sizeBytes` is only shown in the UI (uploads through the UI record it themselves).
 Records have the same snake_case fields as transaction events. The file id follows the file everywhere.
 
 The worker records the event in its database (schema `file_ingestion`, through JPA) and acknowledges it straight

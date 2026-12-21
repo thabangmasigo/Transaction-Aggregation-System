@@ -29,13 +29,15 @@ import org.springframework.validation.annotation.Validated;
  * @param badRecordRetention how long a finished file's failed records stay in the
  * database (they're always in its bad-transactions file)
  * @param badRecordPurgeInterval how often failed records past their retention are deleted
+ * @param uploads where files uploaded through the file API are stored
  */
 @Validated
 @ConfigurationProperties("transaction-aggregator.files")
 public record FileProperties(String instanceId, @NotBlank String consumerGroup, @NotNull Duration pollInterval,
 		@NotNull Duration outboxRelayInterval, @Min(1) int maxAttempts, @NotNull Duration retryInitialDelay,
 		@NotNull Duration retryMaxDelay, @NotNull Duration badRecordRetention, @NotNull Duration badRecordPurgeInterval,
-		@Valid @NotNull Leadership leadership, @Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3) {
+		@Valid @NotNull Leadership leadership, @Valid @NotNull BadFiles badFiles, @Valid @NotNull S3 s3,
+		@Valid @NotNull Uploads uploads) {
 
 	/**
 	 * Leader election for file processing (see {@code FileLeadership}).
@@ -94,6 +96,18 @@ public record FileProperties(String instanceId, @NotBlank String consumerGroup, 
 			return "S3[region=" + this.region + ", endpoint=" + this.endpoint + ", pathStyleAccess="
 					+ this.pathStyleAccess + ", credentials=" + (hasCredentials() ? "given" : "default chain") + "]";
 		}
+
+	}
+
+	/**
+	 * Where files uploaded through the file API are stored:
+	 * {@code s3://<bucket>/<prefix><file id>/<name>}.
+	 *
+	 * @param bucket the bucket
+	 * @param prefix empty, or ending with {@code /}
+	 */
+	public record Uploads(@NotBlank String bucket,
+			@NotNull @Pattern(regexp = "|.*/", message = "must be empty or end with /") String prefix) {
 
 	}
 

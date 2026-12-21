@@ -6,6 +6,8 @@ import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -34,5 +36,7 @@ interface TrackedFileRepository extends JpaRepository<TrackedFile, String> {
 
 	@Query("select min(f.receivedAt) from TrackedFile f where f.state = :state")
 	Optional<Instant> oldestReceivedAt(FileState state);
+
+	Page<TrackedFile> findBySubmittedBy(String submittedBy, Pageable pageable);
 
 }

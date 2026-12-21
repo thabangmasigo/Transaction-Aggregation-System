@@ -27,6 +27,23 @@ spring:
       ddl-auto: validate
     # No web views to render, and no lazy loading outside transactions.
     open-in-view: false
+  # The file API (/api/v1/files) accepts users' access tokens from Keycloak, as relayed by the gateway: signed with the
+  # realm's keys (fetched from its internal address) and issued by the realm as browsers know it (its public
+  # address). The two differ when Keycloak is reached by another name inside the network.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/transaction-aggregation}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/transaction-aggregation/protocol/openid-connect/certs}
+  servlet:
+    multipart:
+      # Uploads go to S3 as they arrive; larger ones should go to S3 directly with a file event.
+      max-file-size: ${FILES_UPLOAD_MAX_SIZE:200MB}
+      max-request-size: ${FILES_UPLOAD_MAX_SIZE:200MB}
+  mvc:
+    problemdetails:
+      enabled: true
     properties:
       hibernate:
         default_schema: file_ingestion
@@ -98,6 +115,10 @@ transaction-aggregator:
       path-style-access: ${S3_PATH_STYLE_ACCESS:false}
       # access-key-id and secret-access-key come from secret files of those names (see spring.config.import); without
       # them, the AWS SDK's default credentials chain is used.
+    # Files uploaded through the file API (/api/v1/files): s3://<bucket>/<prefix><file id>/<name>.
+    uploads:
+      bucket: ${FILES_UPLOAD_BUCKET:transaction-files}
+      prefix: ${FILES_UPLOAD_PREFIX:incoming/}
   # Owned by this system: created and kept in line on startup (see TopicConfiguration). Replication defaults suit the
   # single local broker; production needs replicas >= 3 and min-in-sync-replicas 2.
   topics:

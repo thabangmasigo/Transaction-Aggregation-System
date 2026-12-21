@@ -16,4 +16,10 @@ public interface FileStore {
 	/** Writes a file, replacing any with the same location. */
 	void write(S3Location location, byte[] content, String contentType, Map<String, String> metadata);
 
+	/**
+	 * Writes a file from a stream of known length (an upload, without holding it in
+	 * memory), replacing any with the same location. The caller closes the stream.
+	 */
+	void write(S3Location location, InputStream content, long length, String contentType, Map<String, String> metadata);
+
 }

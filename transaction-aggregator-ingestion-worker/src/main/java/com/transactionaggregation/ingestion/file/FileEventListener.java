@@ -2,13 +2,8 @@ package com.transactionaggregation.ingestion.file;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
-import com.transactionaggregation.ingestion.file.storage.FileFormat;
-import com.transactionaggregation.ingestion.file.storage.S3Location;
-import jakarta.validation.Validator;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,11 +15,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Records file events in the database and acknowledges them straight away; files are
- * processed separately, one at a time (see {@link FileProcessing}). A valid file is
- * {@code QUEUED} and an invalid one {@code REJECTED}. A file id that's already known is
- * ignored, unless its file ended rejected, failed or cancelled: then it's queued again. A
- * {@code CANCEL} event cancels the file. If the database is unavailable the event is
- * retried until it's recorded.
+ * processed separately, one at a time (see {@link FileProcessing}). How a submitted file
+ * is recorded is {@link FileIntake}'s; a {@code CANCEL} event cancels the file. If the
+ * database is unavailable the event is retried until it's recorded.
  * <p>
  * Where an event sat on Kafka is logged, not stored: the database knows files, not Kafka.
  */
@@ -33,23 +26,16 @@ class FileEventListener {
 
 	private static final Logger logger = LoggerFactory.getLogger(FileEventListener.class);
 
-	private final FileTracking files;
+	private final FileIntake intake;
 
 	private final FileLifecycle lifecycle;
 
-	private final FileMetrics metrics;
-
 	private final JsonMapper jsonMapper;
 
-	private final Validator validator;
-
-	FileEventListener(final FileTracking files, final FileLifecycle lifecycle, final FileMetrics metrics,
-			final JsonMapper jsonMapper, final Validator validator) {
-		this.files = files;
+	FileEventListener(final FileIntake intake, final FileLifecycle lifecycle, final JsonMapper jsonMapper) {
+		this.intake = intake;
 		this.lifecycle = lifecycle;
-		this.metrics = metrics;
 		this.jsonMapper = jsonMapper;
-		this.validator = validator;
 	}
 
 	@KafkaListener(topics = "${transaction-aggregator.topics.file-events.name}",
@@ -57,7 +43,7 @@ class FileEventListener {
 	void onFileEvent(final ConsumerRecord<String, String> record) {
 		Instant receivedAt = Instant.now();
 		FileEvent event = parse(record.value());
-		List<String> errors = (event != null) ? validate(event)
+		List<String> errors = (event != null) ? this.intake.validate(event)
 				: new ArrayList<>(List.of("file event is not valid JSON in the expected format"));
 		String fileId = fileId(record, event);
 		logger.info("File event for {} at {}-{}@{}", fileId, record.topic(), record.partition(), record.offset());
@@ -68,40 +54,7 @@ class FileEventListener {
 			}
 			return;
 		}
-
-		String fileName = null;
-		String format = null;
-		if (errors.isEmpty()) {
-			try {
-				S3Location location = S3Location.parse(event.location());
-				fileName = (event.fileName() != null) ? event.fileName() : location.name();
-				format = FileFormat.of(event.format(), fileName).name();
-			}
-			catch (IllegalArgumentException ex) {
-				errors.add(ex.getMessage());
-			}
-		}
-		ReceivedFile file = new ReceivedFile(fileId, (event != null) ? event.location() : null, fileName,
-				(event != null) ? event.sourceSystem() : null, (event != null) ? event.businessDate() : null, format,
-				(event != null) ? event.expectedRecordCount() : null, asJson(record.value()), receivedAt, errors);
-
-		Optional<TrackedFile> existing = this.files.find(fileId);
-		if (existing.isPresent()) {
-			FileState state = existing.get().state();
-			boolean again = errors.isEmpty()
-					&& (state == FileState.REJECTED || state == FileState.FAILED || state == FileState.CANCELLED);
-			if (!(again && this.lifecycle.requeue(file))) {
-				logger.info("File {} is already known ({}); ignoring its file event", fileId, state);
-				this.metrics.skipped();
-			}
-			return;
-		}
-		if (errors.isEmpty()) {
-			this.lifecycle.queue(file);
-		}
-		else {
-			this.lifecycle.reject(file);
-		}
+		this.intake.record(this.intake.describe(fileId, event, asJson(record.value()), receivedAt, errors));
 	}
 
 	private FileEvent parse(final String value) {
@@ -111,19 +64,6 @@ class FileEventListener {
 		catch (JacksonException ex) {
 			return null;
 		}
-	}
-
-	private List<String> validate(final FileEvent event) {
-		List<String> errors = new ArrayList<>(this.validator.validate(event)
-			.stream()
-			.map((v) -> v.getPropertyPath() + ": " + v.getMessage())
-			.sorted(Comparator.naturalOrder())
-			.toList());
-		if (event.actionOrDefault() == FileEvent.Action.SUBMIT
-				&& (event.location() == null || event.location().isBlank())) {
-			errors.add("location: must not be blank");
-		}
-		return errors;
 	}
 
 	/**

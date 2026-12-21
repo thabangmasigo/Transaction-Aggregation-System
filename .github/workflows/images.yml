@@ -1,11 +1,11 @@
 # Builds the services' images and ties each set to a release tag (see "Deploying to AWS" in the README):
 #
-#   PR to main   tests the changed services, builds both images as v<next>-pr.<number> and keeps a draft release of
+#   PR to main   tests the changed services, builds every image as v<next>-pr.<number> and keeps a draft release of
 #                that name up to date. Closing or merging the PR deletes the draft.
 #   push to main builds the changed services as v<next>, gives the unchanged ones the same tag (re-tagging the
 #                previous release's image, no rebuild) and publishes release v<next>.
 #
-# A release tag always names both images, so deploying a release (the deploy workflow) deploys exactly that set.
+# A release tag always names every service's image, so deploying a release (the deploy workflow) deploys exactly that set.
 # Versions are SemVer: a patch bump, or minor/major with the PR label release:minor / release:major.
 #
 # Needs the repository variables AWS_ROLE_ARN and AWS_REGION (and ECR_REPOSITORY_PREFIX if not the default), from
@@ -18,6 +18,7 @@ on:
     paths:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
+      - transaction-aggregation-gateway/**
       - config/**
       - .github/workflows/images.yml
   pull_request:
@@ -26,6 +27,7 @@ on:
     paths:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
+      - transaction-aggregation-gateway/**
       - config/**
       - .github/workflows/images.yml
 
@@ -38,7 +40,7 @@ permissions:
   contents: read
 
 env:
-  SERVICES: transaction-aggregation-api transaction-aggregator-ingestion-worker
+  SERVICES: transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway
   ECR_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'transaction-aggregation' }}
   GH_REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}
@@ -152,7 +154,7 @@ jobs:
           test="$CHANGED"
           if [ "$EVENT" = pull_request ]; then
             # PR images are throwaway. Re-tagging release images with PR tags would let the PR images' expiry rule
-            # delete release images, so a PR builds both.
+            # delete release images, so a PR builds them all.
             build="$SERVICES"; carry=""
           else
             build="$CHANGED"; carry=""

@@ -1,9 +1,10 @@
-# The API and the ingestion worker on ECS Fargate (ARM64), with autoscaling. The API sits behind the load balancer;
-# the worker has no ingress.
+# The API and the ingestion worker on ECS Fargate (ARM64), with autoscaling, and the load balancer. Users come in
+# through the gateway (gateway.tf), which signs them in with Keycloak (keycloak.tf); the API and the worker are only
+# reachable inside the VPC.
 
 # The image repositories belong to bootstrap/, so images outlive this stack; CI pushes to them.
 data "aws_ecr_repository" "service" {
-  for_each = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker"])
+  for_each = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker", "transaction-aggregation-gateway"])
   name     = "${local.name}/${each.key}"
 }
 
@@ -18,7 +19,7 @@ resource "aws_ecs_cluster" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "service" {
-  for_each          = toset(["api", "worker", "collector", "grafana", "kafka"])
+  for_each          = toset(["api", "worker", "collector", "grafana", "kafka", "gateway", "keycloak"])
   name              = "/ecs/${local.name}/${each.key}"
   retention_in_days = 7
 }
@@ -30,8 +31,9 @@ resource "aws_service_discovery_private_dns_namespace" "this" {
 
 resource "aws_service_discovery_service" "service" {
   for_each = {
-    api    = "transaction-aggregation-api"
-    worker = "transaction-aggregator-ingestion-worker"
+    api      = "transaction-aggregation-api"
+    worker   = "transaction-aggregator-ingestion-worker"
+    keycloak = "keycloak"
   }
   name = each.value
 
@@ -62,7 +64,7 @@ data "aws_iam_policy_document" "ecs_tasks_assume" {
   }
 }
 
-# Used by ECS to start tasks: pull images, write logs, read the database and Grafana admin passwords.
+# Used by ECS to start tasks: pull images, write logs, read their secrets from SSM.
 resource "aws_iam_role" "execution" {
   name               = "${local.name}-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
@@ -79,9 +81,12 @@ resource "aws_iam_role_policy" "execution_secrets" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["ssm:GetParameters"]
-      Resource = [aws_ssm_parameter.db_password.arn, aws_ssm_parameter.grafana_admin_password.arn]
+      Effect = "Allow"
+      Action = ["ssm:GetParameters"]
+      Resource = concat(
+        [aws_ssm_parameter.db_password.arn, aws_ssm_parameter.grafana_admin_password.arn],
+        [for parameter in aws_ssm_parameter.keycloak : parameter.arn],
+      )
     }]
   })
 }
@@ -119,33 +124,15 @@ resource "aws_iam_role_policy" "worker_s3" {
   })
 }
 
-# --- Load balancer (API only) ---
+# --- Load balancer: the gateway by default, Keycloak at /auth and Grafana at /grafana ---
 
+# Named "api" from when it fronted the API; renaming it would replace it, and its DNS name with it.
 resource "aws_lb" "api" {
   name               = local.name
   load_balancer_type = "application"
   internal           = false
   subnets            = aws_subnet.public[*].id
   security_groups    = [aws_security_group.alb.id]
-}
-
-resource "aws_lb_target_group" "api" {
-  name                 = "${local.name}-api"
-  vpc_id               = aws_vpc.this.id
-  target_type          = "ip"
-  protocol             = "HTTP"
-  port                 = 8080
-  deregistration_delay = 30
-
-  # The actuator runs on its own port, which the load balancer doesn't route to.
-  health_check {
-    path                = "/actuator/health"
-    port                = "8090"
-    matcher             = "200"
-    interval            = 15
-    healthy_threshold   = 2
-    unhealthy_threshold = 3
-  }
 }
 
 # HTTPS when a domain is set (domain_name): its certificate comes from the bootstrap (ACM, free), HTTP redirects to
@@ -165,7 +152,7 @@ resource "aws_lb_listener" "http" {
 
   default_action {
     type             = local.https ? "redirect" : "forward"
-    target_group_arn = local.https ? null : aws_lb_target_group.api.arn
+    target_group_arn = local.https ? null : aws_lb_target_group.gateway.arn
 
     dynamic "redirect" {
       for_each = local.https ? [1] : []
@@ -188,7 +175,7 @@ resource "aws_lb_listener" "https" {
 
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.api.arn
+    target_group_arn = aws_lb_target_group.gateway.arn
   }
 }
 
@@ -205,7 +192,8 @@ locals {
   db_environment = [
     { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}" },
     { name = "DB_USERNAME", value = local.db_username },
-    # Instances x pool size must stay under the micro instance's connection limit (about 80).
+    # Instances x pool size, plus Keycloak's pool (8), must stay under the micro instance's connection limit (about
+    # 80): at most 4 API, 6 worker and 3 gateway tasks of 5 each.
     { name = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE", value = "5" },
   ]
   db_secrets = [{ name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_password.arn }]
@@ -275,6 +263,10 @@ resource "aws_ecs_task_definition" "worker" {
       { name = "AGGREGATION_API_BASE_URL", value = "http://${local.api_dns}:8080" },
       { name = "AWS_REGION", value = var.region },
       { name = "BAD_FILES_BUCKET", value = aws_s3_bucket.files.bucket },
+      # The file API (through the gateway): uploads, and checking users' tokens.
+      { name = "FILES_UPLOAD_BUCKET", value = aws_s3_bucket.files.bucket },
+      { name = "KEYCLOAK_ISSUER_URI", value = local.keycloak_public_realm },
+      { name = "KEYCLOAK_JWK_SET_URI", value = "${local.keycloak_internal_realm}/protocol/openid-connect/certs" },
     ])
     secrets = local.db_secrets
     logConfiguration = {
@@ -297,19 +289,10 @@ resource "aws_ecs_service" "api" {
   desired_count   = var.api_min_tasks
   launch_type     = "FARGATE"
 
-  # Spring Boot takes a while to start on half a vCPU.
-  health_check_grace_period_seconds = 120
-
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.api.id]
     assign_public_ip = true
-  }
-
-  load_balancer {
-    target_group_arn = aws_lb_target_group.api.arn
-    container_name   = "api"
-    container_port   = 8080
   }
 
   service_registries {
@@ -325,8 +308,6 @@ resource "aws_ecs_service" "api" {
     # Autoscaling owns the task count.
     ignore_changes = [desired_count]
   }
-
-  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
 }
 
 resource "aws_ecs_service" "worker" {
@@ -382,25 +363,6 @@ resource "aws_appautoscaling_policy" "api_cpu" {
     scale_in_cooldown  = 300
     predefined_metric_specification {
       predefined_metric_type = "ECSServiceAverageCPUUtilization"
-    }
-  }
-}
-
-resource "aws_appautoscaling_policy" "api_requests" {
-  name               = "requests"
-  policy_type        = "TargetTrackingScaling"
-  service_namespace  = aws_appautoscaling_target.api.service_namespace
-  resource_id        = aws_appautoscaling_target.api.resource_id
-  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
-
-  target_tracking_scaling_policy_configuration {
-    # Requests per task per minute.
-    target_value       = 1000
-    scale_out_cooldown = 60
-    scale_in_cooldown  = 300
-    predefined_metric_specification {
-      predefined_metric_type = "ALBRequestCountPerTarget"
-      resource_label         = "${aws_lb.api.arn_suffix}/${aws_lb_target_group.api.arn_suffix}"
     }
   }
 }

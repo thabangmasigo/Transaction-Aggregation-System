@@ -9,6 +9,9 @@ import java.util.Set;
 import com.transactionaggregation.ingestion.file.storage.BadRecord;
 import jakarta.persistence.EntityManager;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +45,20 @@ public class FileTracking {
 	@Transactional(readOnly = true)
 	public Optional<TrackedFile> find(final String fileId) {
 		return this.files.findById(fileId);
+	}
+
+	/**
+	 * A page of files, newest first.
+	 * @param submittedBy only the files this user submitted; {@code null} for all files
+	 * @param page the page number, from 0
+	 * @param size files per page
+	 * @return the page
+	 */
+	@Transactional(readOnly = true)
+	public Page<TrackedFile> list(final String submittedBy, final int page, final int size) {
+		PageRequest request = PageRequest.of(page, size,
+				Sort.by(Sort.Order.desc("receivedAt"), Sort.Order.desc("fileId")));
+		return (submittedBy != null) ? this.files.findBySubmittedBy(submittedBy, request) : this.files.findAll(request);
 	}
 
 	/** Records a newly received file as queued; fails if the file id is known. */
