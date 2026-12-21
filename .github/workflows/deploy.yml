@@ -1,5 +1,6 @@
-# Plans the AWS stack (infra/), waits for a reviewer's approval (the "aws" environment), then applies exactly that
-# plan. On pushes to main that change infra/ (except infra/bootstrap, which is applied locally) or the parts of
+# Plans the AWS stack (infra/), waits for someone to approve the apply job (the "aws" environment), then applies
+# exactly that plan. Only main applies: pull requests (and runs started from other branches) stop after the plan,
+# with a read-only role, so a change's plan can be seen before merging. On pushes to main that change infra/ (except infra/bootstrap, which is applied locally) or the parts of
 # observability/ the stack deploys (the alert rules, and the dashboards Grafana is given), keeping the deployed
 # release. The rest of observability/ is local-only configuration.
 # Run by hand from the Actions tab: to deploy a release, or to tear everything down.
@@ -8,7 +9,7 @@
 # service's image. Empty: the deployed release, or on the first deploy the latest published one.
 #
 # Repository settings (see "Deploying to AWS" in the README):
-#   variables AWS_REGION, AWS_TERRAFORM_ROLE_ARN, TF_STATE_BUCKET; optional DOMAIN_NAME (HTTPS), ECR_REPOSITORY_PREFIX
+#   variables AWS_REGION, AWS_TERRAFORM_ROLE_ARN, AWS_TERRAFORM_PLAN_ROLE_ARN, TF_STATE_BUCKET; optional DOMAIN_NAME (HTTPS), ECR_REPOSITORY_PREFIX
 #   secrets   ALLOWED_CIDRS (JSON list, e.g. ["203.0.113.7/32"]), ALERT_EMAIL
 name: deploy
 
@@ -21,6 +22,15 @@ on:
       - observability/prometheus/alerts.yml
       - observability/grafana/dashboards/**
       - keycloak/**
+  pull_request:
+    branches: [main]
+    paths:
+      - infra/**
+      - "!infra/bootstrap/**"
+      - observability/prometheus/alerts.yml
+      - observability/grafana/dashboards/**
+      - keycloak/**
+      - .github/workflows/deploy.yml
   workflow_dispatch:
     inputs:
       action:
@@ -33,13 +43,16 @@ on:
         type: string
         required: false
 
-# One run at a time; a queued run waits rather than cancelling one that may be applying.
+# Main: one run at a time; a queued run waits rather than cancelling one that may be applying. Elsewhere (plans only,
+# without the state lock): one per branch or pull request, a newer push replacing an older plan.
 concurrency:
-  group: terraform
-  cancel-in-progress: false
+  group: ${{ github.ref == 'refs/heads/main' && 'terraform' || format('terraform-plan-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
+  # To read the aws environment's protection rules (the approval gate check).
+  actions: read
   id-token: write
 
 env:
@@ -47,6 +60,9 @@ env:
   TF_INPUT: "false"
   TF_VERSION: 1.12.2
   ACTION: ${{ inputs.action || 'apply' }}
+  # Only main applies (and locks the state, and saves its plan); other runs plan with the read-only role.
+  CAN_APPLY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+  TERRAFORM_ROLE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
   TF_VAR_region: ${{ vars.AWS_REGION }}
   TF_VAR_state_bucket: ${{ vars.TF_STATE_BUCKET }}
   TF_VAR_allowed_cidrs: ${{ secrets.ALLOWED_CIDRS }}
@@ -59,6 +75,8 @@ env:
 
 jobs:
   settings:
+    # Pull requests from forks get neither the secrets nor an AWS role; they aren't planned.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       # No AWS keys are stored: the roles are assumed through GitHub's OIDC token. These settings only say which
@@ -68,13 +86,16 @@ jobs:
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
           AWS_TERRAFORM_ROLE_ARN: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          AWS_TERRAFORM_PLAN_ROLE_ARN: ${{ vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
           ALLOWED_CIDRS: ${{ secrets.ALLOWED_CIDRS }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: |
           missing=0
           where="Settings > Secrets and variables > Actions"
-          for name in AWS_REGION AWS_TERRAFORM_ROLE_ARN TF_STATE_BUCKET; do
+          roles=AWS_TERRAFORM_ROLE_ARN
+          if [ "$CAN_APPLY" != true ]; then roles=AWS_TERRAFORM_PLAN_ROLE_ARN; fi
+          for name in AWS_REGION $roles TF_STATE_BUCKET; do
             if [ -z "${!name}" ]; then
               echo "::error::Variable $name isn't set ($where > Variables; the value is the infra/bootstrap output of the same name)."
               missing=1
@@ -96,6 +117,23 @@ jobs:
           if [ "$missing" -ne 0 ]; then exit 1; fi
           echo "Repository settings are present."
 
+      # The apply job waits for approval only if its environment has required reviewers; an environment without
+      # them (as GitHub creates it on first use) lets it run straight away. So nothing runs until it has them.
+      - name: Check the approval gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          reviewers=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/environments/aws" \
+            | jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' \
+            || echo 0)
+          if [ "$reviewers" -eq 0 ]; then
+            echo "::error::The aws environment has no required reviewers, so applying wouldn't wait for approval. Add them in Settings > Environments > aws > Required reviewers."
+            exit 1
+          fi
+          echo "Applying waits for approval by one of $reviewers reviewer(s)."
+
   plan:
     needs: settings
     runs-on: ubuntu-latest
@@ -109,7 +147,7 @@ jobs:
           terraform_wrapper: false
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          role-to-assume: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ env.TERRAFORM_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Init
         run: terraform -chdir=infra init -backend-config="bucket=$TF_VAR_state_bucket" -backend-config="region=$TF_VAR_region"
@@ -136,6 +174,11 @@ jobs:
           if [ "$ACTION" != destroy ]; then
             for service in transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway; do
               if ! aws ecr describe-images --repository-name "$PREFIX/$service" --image-ids "imageTag=$release" >/dev/null 2>&1; then
+                # A plan-only run doesn't deploy, so this needn't stop it (a pull request may add a service).
+                if [ "$CAN_APPLY" != true ]; then
+                  echo "::warning::$PREFIX/$service has no image tagged $release."
+                  continue
+                fi
                 echo "::error::$PREFIX/$service has no image tagged $release. Is it a release from the images workflow?"
                 exit 1
               fi
@@ -154,7 +197,10 @@ jobs:
           destroy=""
           if [ "$ACTION" = destroy ]; then destroy=-destroy; fi
           set +e
-          terraform -chdir=infra plan $destroy -detailed-exitcode -out=tfplan -var "release=$RELEASE"
+          # The read-only role can't write the state lock; a plan-only run doesn't need it.
+          lock=""
+          if [ "$CAN_APPLY" != true ]; then lock=-lock=false; fi
+          terraform -chdir=infra plan $destroy $lock -detailed-exitcode -out=tfplan -var "release=$RELEASE"
           code=$?
           set -e
           # 0: no changes, 2: changes, anything else: failed.
@@ -171,7 +217,11 @@ jobs:
             echo "### $ACTION: \`$RELEASE\`, $KIND"
             echo
             if [ "$CHANGES" = true ]; then
-              echo "Approve the **apply** job to apply this plan. Sensitive values are hidden."
+              if [ "$CAN_APPLY" = true ]; then
+                echo "Approve the **apply** job to apply this plan. Sensitive values are hidden."
+              else
+                echo "Plan only: applying runs from main once this is merged. Sensitive values are hidden."
+              fi
             else
               echo "No changes to the stack."
             fi
@@ -185,14 +235,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save plan
-        if: steps.plan.outputs.changes == 'true'
+        if: steps.plan.outputs.changes == 'true' && env.CAN_APPLY == 'true'
         run: aws s3 cp infra/tfplan "$PLAN_S3" --sse AES256
 
   apply:
     needs: plan
-    if: needs.plan.outputs.changes == 'true'
+    # Only main's runs apply; pull requests and other branches stop at the plan (their role couldn't apply anyway).
+    if: needs.plan.outputs.changes == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # Waits here for a reviewer's approval.
+    # Waits here for a reviewer's approval: the aws environment's required reviewers, which the settings job checks
+    # are there.
     environment: aws
     steps:
       - uses: actions/checkout@v7.0.1
