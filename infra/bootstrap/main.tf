@@ -240,8 +240,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
   }
 }
 
-# The plan job runs on main without an environment; the apply job runs in the "aws" environment, which needs a
-# reviewer's approval. Administrator access, because the stack creates IAM roles, networking, MSK, RDS and more (a
+# Main's runs: the plan job runs on main without an environment; the apply job runs in the "aws" environment, which
+# waits for someone to approve it. Administrator access, because the stack creates IAM roles, networking, MSK, RDS and more (a
 # PoC trade-off; production would scope this down and add a permissions boundary).
 resource "aws_iam_role" "github_terraform" {
   name = "${var.name}-github-terraform"
@@ -267,6 +267,35 @@ resource "aws_iam_role" "github_terraform" {
 resource "aws_iam_role_policy_attachment" "github_terraform" {
   role       = aws_iam_role.github_terraform.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+# Plans for pull requests and other branches: read-only, so they can show what would change but never change
+# anything. They plan without the state lock (which would need writing to the state bucket) and save no plan; only
+# main's runs can apply. Pull requests from forks get no OIDC token from GitHub, so they can't use it at all.
+resource "aws_iam_role" "github_terraform_plan" {
+  name = "${var.name}-github-terraform-plan"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = local.oidc_provider_arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = { "${local.oidc_url}:aud" = "sts.amazonaws.com" }
+        StringLike = {
+          "${local.oidc_url}:sub" = [
+            "${var.github_oidc_sub_prefix}:pull_request",
+            "${var.github_oidc_sub_prefix}:ref:refs/heads/*",
+          ]
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_terraform_plan" {
+  role       = aws_iam_role.github_terraform_plan.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 }
 
 # --- HTTPS certificate (ACM, free) for the demo's domain ---
@@ -308,6 +337,10 @@ output "AWS_ROLE_ARN" {
 
 output "AWS_TERRAFORM_ROLE_ARN" {
   value = aws_iam_role.github_terraform.arn
+}
+
+output "AWS_TERRAFORM_PLAN_ROLE_ARN" {
+  value = aws_iam_role.github_terraform_plan.arn
 }
 
 output "TF_STATE_BUCKET" {
