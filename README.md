@@ -156,11 +156,12 @@ that tag in ECR.
 Versions are SemVer, starting at `v0.1.0`: each merge bumps the patch number; label the PR `release:minor` or
 `release:major` to bump more.
 
-What the deploy workflow runs for each infrastructure change on `main` (with the deployed release):
+What the deploy workflow runs for each change merged to `main`:
 
 | Changed | Runs |
 |---|---|
-| `infra/` (stack), `observability/prometheus/alerts.yml` (alert rules, deployed to Managed Prometheus), `observability/grafana/dashboards/` (Grafana's dashboards) | On main: plan, your approval, apply that exact plan. On pull requests: plan only |
+| `infra/` (stack), `observability/prometheus/alerts.yml` (alert rules, deployed to Managed Prometheus), `observability/grafana/dashboards/` (Grafana's dashboards), `keycloak/` | Plan with the deployed release, your approval, apply that exact plan |
+| A service (or `config/`), with or without the above | Waits for the images workflow's new release, plans with it, your approval, apply |
 | `infra/bootstrap/`, the rest of `observability/` (local-only Prometheus, Alertmanager, blackbox config) | Nothing |
 
 Once:
@@ -205,12 +206,15 @@ other branches.
 
 Deploy a release: Actions > **deploy** > Run workflow (`apply`), with the release tag, e.g. `v0.1.3`, or a PR's draft,
 e.g. `v0.1.4-pr.14`, to try a branch before merging (there's one environment, so it replaces what's deployed). Empty
-keeps the deployed release, or on the first deploy takes the latest published one. Releases don't deploy by
-themselves. The run summary shows the plan; approve the **apply** job to apply it.
+keeps the deployed release, or on the first deploy takes the latest published one. A merge that changes a service
+deploys its new release the same way, by itself up to the approval. The run summary shows the plan; approve the
+**apply** job to apply it.
 
-Pull requests that change the stack run **deploy** up to the plan, with a read-only role and without the state lock,
-and show it in the run summary. Only main applies: a run from a pull request or another branch never has an apply job,
-and its role couldn't change anything anyway. Pull requests from forks aren't planned (GitHub gives them no secrets).
+Pull requests that change the stack or a service run **deploy** up to the plan, with a read-only role and without the
+state lock, and show it in the run summary. When the pull request also changes a service, the plan waits for the
+images workflow and uses the pull request's own images (`v<next>-pr.<number>`); otherwise the deployed release. Only
+main applies: a run from a pull request or another branch never has an apply job, and its role couldn't change
+anything anyway. Pull requests from forks aren't planned (GitHub gives them no secrets).
 
 Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow with `destroy`, then approve.
 
