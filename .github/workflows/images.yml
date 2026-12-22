@@ -6,6 +6,8 @@
 #                previous release's image, no rebuild) and publishes release v<next>.
 #
 # A release tag always names every service's image, so deploying a release (the deploy workflow) deploys exactly that set.
+# A release is only created once every image is in ECR. A new version never reuses an existing tag; re-running the
+# workflow for a commit that already has its release tag completes that release (pushing only the missing images).
 # Versions are SemVer: a patch bump, or minor/major with the PR label release:minor / release:major.
 #
 # Needs the repository variables AWS_ROLE_ARN and AWS_REGION (and ECR_REPOSITORY_PREFIX if not the default), from
@@ -59,6 +61,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       previous: ${{ steps.version.outputs.previous }}
+      resume: ${{ steps.version.outputs.resume }}
       test: ${{ steps.plan.outputs.test }}
       build: ${{ steps.plan.outputs.build }}
       carry: ${{ steps.plan.outputs.carry }}
@@ -90,8 +93,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName --jq '.[].tagName' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          versions() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V -u || true; }
+          releases=$(gh release list --exclude-drafts --exclude-pre-releases --limit 200 --json tagName --jq '.[].tagName' | versions)
+          # The last published release: the images unchanged services are re-tagged from.
+          previous=$(echo "$releases" | tail -n 1)
+          # Every version already taken, by any release or by a tag alone (e.g. a deleted release's), so the next one
+          # never collides with an existing tag.
+          latest=$({ echo "$releases"; gh release list --limit 200 --json tagName --jq '.[].tagName'; git tag -l 'v*'; } | versions | tail -n 1)
+          # A re-run on main of a commit that already has its release tag: finish that release (push whatever images
+          # it's missing) instead of claiming a new version.
+          resume=""
+          if [ -z "$PR" ]; then
+            resume=$(git tag --points-at "$GITHUB_SHA" -l 'v*' | versions | tail -n 1)
+          fi
+          if [ -n "$resume" ]; then
+            previous=$(echo "$releases" | awk -v tag="$resume" '$0 == tag { exit } { p = $0 } END { print p }')
+            echo "$GITHUB_SHA already has release tag $resume: completing it (previous release: ${previous:-none})"
+            { echo "tag=$resume"; echo "previous=$previous"; echo "resume=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # The bump comes from the PR's labels; on main, from the PR the pushed commit was merged from.
           if [ -n "$PR" ]; then
             labels=$(echo "$PR_LABELS" | python3 -c 'import json, sys; print(" ".join(json.load(sys.stdin) or []))')
@@ -100,10 +120,10 @@ jobs:
           fi
           bump="patch"
           case " $labels " in *" release:major "*) bump=major ;; *" release:minor "*) bump=minor ;; esac
-          if [ -z "$previous" ]; then
+          if [ -z "$latest" ]; then
             next=v0.1.0
           else
-            IFS=. read -r major minor patch <<< "${previous#v}"
+            IFS=. read -r major minor patch <<< "${latest#v}"
             case "$bump" in
               major) next="v$((major + 1)).0.0" ;;
               minor) next="v$major.$((minor + 1)).0" ;;
@@ -112,8 +132,8 @@ jobs:
           fi
           tag="$next"
           if [ -n "$PR" ]; then tag="$next-pr.$PR"; fi
-          echo "previous release: ${previous:-none}, bump: $bump, tag: $tag"
-          { echo "tag=$tag"; echo "previous=$previous"; } >> "$GITHUB_OUTPUT"
+          echo "previous release: ${previous:-none}, latest version: ${latest:-none}, bump: $bump, tag: $tag"
+          { echo "tag=$tag"; echo "previous=$previous"; echo "resume=false"; } >> "$GITHUB_OUTPUT"
 
       - name: Changed services
         id: changes
@@ -136,7 +156,8 @@ jobs:
           done
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
-      # On main, the unchanged services are re-tagged from the previous release, so check that it has their image.
+      # On main, the unchanged services are re-tagged from the previous release, so check that it has their image (and,
+      # completing a release, which images it already has).
       - if: github.event_name == 'push'
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
@@ -149,6 +170,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           CHANGED: ${{ steps.changes.outputs.changed }}
           PREVIOUS: ${{ steps.version.outputs.previous }}
+          TAG: ${{ steps.version.outputs.tag }}
+          RESUME: ${{ steps.version.outputs.resume }}
         run: |
           json() { python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))'; }
           test="$CHANGED"
@@ -157,9 +180,16 @@ jobs:
             # delete release images, so a PR builds them all.
             build="$SERVICES"; carry=""
           else
-            build="$CHANGED"; carry=""
+            build=""; carry=""
             for service in $SERVICES; do
-              case " $CHANGED " in *" $service "*) continue ;; esac
+              # Completing a release: an image it already has in ECR is done.
+              if [ "$RESUME" = true ] && aws ecr describe-images --repository-name "$ECR_PREFIX/$service" \
+                --image-ids "imageTag=$TAG" >/dev/null 2>&1; then
+                echo "$service: $TAG already in ECR"
+                test=$(echo " $test " | sed "s| $service | |")
+                continue
+              fi
+              case " $CHANGED " in *" $service "*) build="$build $service"; continue ;; esac
               if [ -n "$PREVIOUS" ] && aws ecr describe-images --repository-name "$ECR_PREFIX/$service" \
                 --image-ids "imageTag=$PREVIOUS" >/dev/null 2>&1; then
                 carry="$carry $service"
@@ -279,8 +309,31 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
-      - env:
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # A release tag must name an image of every service, or deploying it fails.
+      - name: Check every image is in ECR
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          missing=0
+          for service in $SERVICES; do
+            if aws ecr describe-images --repository-name "$ECR_PREFIX/$service" --image-ids "imageTag=$TAG" >/dev/null 2>&1; then
+              echo "$ECR_PREFIX/$service:$TAG is in ECR"
+            else
+              echo "::error::$ECR_PREFIX/$service has no image tagged $TAG; not releasing it. Re-run the workflow to push it."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Release
+        env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           PREVIOUS: ${{ needs.version.outputs.previous }}
@@ -296,6 +349,8 @@ jobs:
                 echo "- \`$service:$TAG\`: built from \`$REVISION\`"
               elif echo "$CARRY" | grep -q "\"$service\""; then
                 echo "- \`$service:$TAG\`: unchanged since \`$PREVIOUS\`"
+              else
+                echo "- \`$service:$TAG\`"
               fi
             done
             echo
@@ -309,7 +364,16 @@ jobs:
             gh release create "$TAG" --draft --prerelease --target "$HEAD_REF" \
               --title "$TAG (PR #$PR)" --notes-file notes.md
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
+            existing=$(gh release list --limit 200 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft")
+            if [ "$existing" = false ]; then
+              echo "Release $TAG already exists; its images are all in ECR."
+            elif [ "$existing" = true ]; then
+              gh release edit "$TAG" --draft=false
+              echo "Published the existing draft release $TAG."
+            else
+              # Uses the tag if it's already there (a re-run whose release was deleted), else creates it.
+              gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
+            fi
           fi
 
   # A closed or merged PR's draft release goes; its images expire in ECR (14 days).
