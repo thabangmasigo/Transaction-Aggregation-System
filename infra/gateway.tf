@@ -42,14 +42,8 @@ resource "aws_ecs_task_definition" "gateway" {
       { containerPort = 8000, protocol = "tcp" },
       { containerPort = 8001, protocol = "tcp" },
     ]
-    environment = concat(local.db_environment, [
-      { name = "KEYCLOAK_PUBLIC_URL", value = local.keycloak_public_realm },
-      { name = "KEYCLOAK_INTERNAL_URL", value = local.keycloak_internal_realm },
-      { name = "WORKER_URL", value = "http://${local.worker_dns}:8081" },
-      { name = "API_URL", value = "http://${local.api_dns}:8080" },
-      # The session cookie only over HTTPS, when there's a domain.
-      { name = "SESSION_COOKIE_SECURE", value = tostring(local.https) },
-    ])
+    # Its settings: config-repo/ (see config_client_environment in ecs.tf).
+    environment = local.config_client_environment
     secrets = concat(local.db_secrets, [
       { name = "GATEWAY_CLIENT_SECRET", valueFrom = aws_ssm_parameter.keycloak["gateway-client-secret"].arn },
     ])
@@ -96,7 +90,7 @@ resource "aws_ecs_service" "gateway" {
     ignore_changes = [desired_count]
   }
 
-  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https, aws_ecs_service.config_server]
 }
 
 # --- Autoscaling: on CPU and on requests per task ---

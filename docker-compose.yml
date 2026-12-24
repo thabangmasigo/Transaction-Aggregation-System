@@ -110,6 +110,8 @@ services:
 
   transaction-aggregation-api:
     build: ./transaction-aggregation-api
+    profiles:
+      - local
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/transactions
       DB_USERNAME: transactions
@@ -191,6 +193,23 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+
+  # The config server, serving the working copy's config-repo/ (profile native). The services here don't use it (they
+  # run on their application.yml and the settings above); it shows what AWS tasks receive, e.g.
+  # curl localhost:8888/transaction-aggregation-gateway/aws.
+  config-server:
+    build: ./transaction-aggregation-config-server
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+    volumes:
+      - ./config-repo:/config-repo:ro
+    ports:
+      - "127.0.0.1:8888:8888"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8889 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   # S3-compatible store for local runs (Adobe S3Mock). Input files and bad-transactions files live in the
   # transaction-files bucket; http://localhost:9000 from the host.

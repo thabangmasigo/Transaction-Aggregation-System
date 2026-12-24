@@ -1,0 +1,48 @@
+# The aggregation API on AWS (profile aws), over application-aws.yml. Nothing of its own yet: its baked-in
+# application.yml defaults apply.
+server:
+  port: 8080
+
+spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
+    # a run without them (tests, or DB_PASSWORD set) still starts.
+    import:
+      - optional:configserver:${CONFIG_SERVER_URL:}
+  application:
+    name: transaction-aggregation-api
+  cloud:
+    config:
+      # The deployment settings (config-repo/, served by the config server), for the profile in SPRING_PROFILES_ACTIVE.
+      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, this file's values apply. Read at startup
+      # only, so a change applies on the next start; without the config server, the start fails rather than running
+      # on this file's local defaults.
+      enabled: ${CONFIG_SERVER_ENABLED:false}
+      fail-fast: true
+      # Waits up to about 2 minutes for the config server (e.g. when both start at once).
+      retry:
+        enabled: true
+        # Milliseconds.
+        initial-interval: 2000
+        multiplier: 1.5
+        max-interval: 15000
+        max-attempts: 12
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:transactions}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
+  mvc:
+    problemdetails:
+      enabled: true
+
+transaction-aggregation:
+  ingestion:
+    max-batch-size: 1000
+  aggregation:
+    max-range-days: 366
+    max-dimensions: 3
+    default-page-size: 100
+    max-page-size: 1000
+    default-time-zone: Africa/Johannesburg
+

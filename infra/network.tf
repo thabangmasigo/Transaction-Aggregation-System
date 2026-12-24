@@ -125,6 +125,12 @@ resource "aws_security_group" "keycloak" {
   vpc_id      = aws_vpc.this.id
 }
 
+resource "aws_security_group" "config_server" {
+  name        = "${local.name}-config-server"
+  description = "Config server task (deployment settings from config-repo/)"
+  vpc_id      = aws_vpc.this.id
+}
+
 resource "aws_security_group" "grafana" {
   name        = "${local.name}-grafana"
   description = "Grafana task"
@@ -175,6 +181,10 @@ locals {
     kafka_from_worker    = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
     kafka_from_collector = [aws_security_group.kafka.id, 9092, aws_security_group.collector.id, "Kafka from kafka-exporter"]
     grafana_from_alb     = [aws_security_group.grafana.id, 3000, aws_security_group.alb.id, "Grafana from the load balancer"]
+    # The services read their deployment settings at startup.
+    config_from_api     = [aws_security_group.config_server.id, 8888, aws_security_group.api.id, "Settings for the API"]
+    config_from_worker  = [aws_security_group.config_server.id, 8888, aws_security_group.worker.id, "Settings for the worker"]
+    config_from_gateway = [aws_security_group.config_server.id, 8888, aws_security_group.gateway.id, "Settings for the gateway"]
   }
 }
 
@@ -198,8 +208,10 @@ resource "aws_vpc_security_group_egress_rule" "all" {
     collector = aws_security_group.collector.id
     grafana   = aws_security_group.grafana.id
     kafka     = aws_security_group.kafka.id
-    gateway   = aws_security_group.gateway.id
-    keycloak  = aws_security_group.keycloak.id
+    # Fetches config-repo/ from GitHub.
+    config_server = aws_security_group.config_server.id
+    gateway       = aws_security_group.gateway.id
+    keycloak      = aws_security_group.keycloak.id
   }
   security_group_id = each.value
   cidr_ipv4         = "0.0.0.0/0"

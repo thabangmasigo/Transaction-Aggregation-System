@@ -1,0 +1,39 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: transaction-aggregation-config-server
+  cloud:
+    config:
+      server:
+        # The deployment configuration: config-repo/ of this repository (public, so no credentials), on main. A
+        # change applies to a service when it next starts.
+        git:
+          uri: https://github.com/thabangmasigo/Transaction-Aggregation-System
+          search-paths: config-repo
+          default-label: main
+          # Fetched at startup, so an unreachable repository shows as a failed start, not a failing service later.
+          clone-on-start: true
+          # At most one fetch from GitHub per minute, however many services start.
+          refresh-rate: 60
+        # Locally (Docker Compose, profile native): the working copy's config-repo/, uncommitted changes included.
+        native:
+          search-locations: file:/config-repo/
+
+
+management:
+  # Health and metrics on their own port.
+  server:
+    port: 8889
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

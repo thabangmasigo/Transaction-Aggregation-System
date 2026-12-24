@@ -68,3 +68,34 @@ output "keycloak_secret_parameters" {
   description = "SSM parameters with the demo users' and Keycloak admin's passwords: aws ssm get-parameter --with-decryption --name <one> --query Parameter.Value --output text"
   value       = { for name, parameter in aws_ssm_parameter.keycloak : name => parameter.name if name != "gateway-client-secret" }
 }
+
+output "db_endpoint" {
+  description = "The database's host:port, as in config-repo/application-aws.yml (spring.datasource.url)."
+  value       = aws_db_instance.this.endpoint
+}
+
+output "config_repo_values" {
+  description = "What config-repo/ must say for this stack, per file and property; after an apply, the deploy workflow warns where it differs (e.g. after a rebuild)."
+  value = {
+    "application-aws.yml" = {
+      "spring.datasource.url"      = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}"
+      "spring.datasource.username" = local.db_username
+    }
+    "transaction-aggregator-ingestion-worker-aws.yml" = {
+      "spring.kafka.bootstrap-servers"                        = local.kafka_bootstrap
+      "spring.security.oauth2.resourceserver.jwt.issuer-uri"  = local.keycloak_public_realm
+      "spring.security.oauth2.resourceserver.jwt.jwk-set-uri" = "${local.keycloak_internal_realm}/protocol/openid-connect/certs"
+      "transaction-aggregator.aggregation-api.base-url"       = "http://${local.api_dns}:8080"
+      "transaction-aggregator.files.s3.region"                = var.region
+      "transaction-aggregator.files.bad-files.bucket"         = aws_s3_bucket.files.bucket
+      "transaction-aggregator.files.uploads.bucket"           = aws_s3_bucket.files.bucket
+    }
+    "transaction-aggregation-gateway-aws.yml" = {
+      "server.servlet.session.cookie.secure" = tostring(local.https)
+      "gateway.urls.keycloak-public"         = local.keycloak_public_realm
+      "gateway.urls.keycloak-internal"       = local.keycloak_internal_realm
+      "gateway.urls.worker"                  = "http://${local.worker_dns}:8081"
+      "gateway.urls.api"                     = "http://${local.api_dns}:8080"
+    }
+  }
+}

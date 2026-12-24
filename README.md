@@ -6,6 +6,7 @@ A proof of concept for a transaction aggregation system
 | Service | Port | Role |
 |---|---|---|
 | `transaction-aggregation-gateway` | 8000 (UI and APIs), 8001 (actuator) | The way in for users: the demo UI, sign-in with Keycloak, and the APIs proxied with the user's token. Sessions in its own `gateway` schema |
+| `config-server` | 8888 (this machine only) | Serves `config-repo/`, the services' deployment settings (Spring Cloud Config Server). Used on AWS; locally it shows what AWS tasks receive (`curl localhost:8888/<service>/aws`) |
 | `keycloak` | 8180 (this machine only) | Users and login (OpenID Connect): realm `transaction-aggregation` with the demo users |
 | `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries |
 | `transaction-aggregator-ingestion-worker` | 8081 (file API and actuator) | Ingests transactions into the API from three sources: transaction events on Kafka, files in S3 announced by file events, and files uploaded through its file API. Tracks files in its own `file_ingestion` schema |
@@ -116,12 +117,13 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
 ## Deploying to AWS
 
 A PoC deployment with Terraform (`infra/`), sized for a small budget and the AWS free plan, which doesn't offer MSK
-or Amazon Managed Grafana: Kafka, Grafana and Keycloak are self-hosted. Always on, it costs roughly **$140-150 a
+or Amazon Managed Grafana: Kafka, Grafana and Keycloak are self-hosted. Always on, it costs roughly **$150-160 a
 month**, so deploy it for demos and tests and tear it down afterwards.
 
 | Concern | AWS |
 |---|---|
 | Gateway, API, worker, Keycloak | ECS Fargate (ARM64), 0.5 vCPU / 1 GB tasks |
+| Service settings | The config server (one task, 0.25 vCPU / 0.5 GB, Fargate's smallest) serves `config-repo/` from `main`; see [Configuration](#configuration) |
 | Gateway autoscaling | 1-3 tasks, on CPU (60%) and requests per task |
 | API autoscaling | 1-4 tasks, on CPU (60%); reached only by the gateway and the worker |
 | Worker autoscaling | 1-6 tasks, on its consumer lag on `transaction-events` (kafka-exporter's, published to CloudWatch by the collector) |
@@ -235,6 +237,34 @@ Kafka is only reachable inside the VPC,
 so the generator scripts can't publish events to it from your machine: run them from inside the VPC (for example as
 a one-off ECS task), which this PoC doesn't automate yet. The cost trade-offs (public subnets instead of NAT, a single
 Kafka broker, a single-AZ database, plain HTTP without a domain) are listed in `The Journey/MVP Assumptions.md`.
+
+## Configuration
+
+Every setting a service uses is in one of two places:
+
+| Where | What |
+|---|---|
+| `<service>/src/main/resources/application.yml` | Baked into the image: the defaults, which are what runs locally |
+| `config-repo/` | The deployment's settings (profile `aws`): `application-aws.yml` for all services, `<service>-aws.yml` for one. Served by the config server from `main`, applied over `application.yml` |
+
+Secrets aren't in either: locally they're Docker Compose secrets (`secrets/`), on AWS SSM parameters that ECS passes
+to the tasks.
+
+On AWS the task definitions set only `SPRING_PROFILES_ACTIVE=aws`, `CONFIG_SERVER_ENABLED=true` and
+`CONFIG_SERVER_URL`, plus the secrets (`config_client_environment` in `infra/ecs.tf`). Environment variables override
+`config-repo/`, so the task definitions set nothing else. Keycloak, Grafana, the collector and Kafka aren't Spring
+services; their settings stay in Terraform.
+
+- **Read at startup only.** Change a file in `config-repo/`, merge it, then restart the service:
+  `aws ecs update-service --cluster transaction-aggregation --service <name> --force-new-deployment` (or "Update
+  service > Force new deployment" in the console). A deploy of the same release doesn't restart anything.
+- **No start without it.** On AWS a service waits up to about 2 minutes for the config server, then fails to start
+  rather than run on its local defaults.
+- **Values from the stack** (the database host, the bucket, the Keycloak URLs) are written into `config-repo/` as they
+  are. After each apply, the deploy workflow compares them with the stack (`config_repo_values` output) and warns
+  where they differ, e.g. after a rebuild; update `config-repo/` and restart the services.
+- Locally, `config-server` (Docker Compose) serves the working copy's `config-repo/`, uncommitted changes included:
+  `curl localhost:8888/transaction-aggregator-ingestion-worker/aws` shows exactly what an AWS worker gets.
 
 ## Code style
 

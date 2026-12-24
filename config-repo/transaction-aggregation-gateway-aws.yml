@@ -1,0 +1,18 @@
+# The gateway on AWS (profile aws), over application-aws.yml.
+
+server:
+  servlet:
+    session:
+      cookie:
+        # Served over HTTPS (output url).
+        secure: true
+
+gateway:
+  urls:
+    # Keycloak's realm as browsers reach it (output url + /auth/realms/transaction-aggregation), and as the gateway
+    # does (Cloud Map name keycloak).
+    keycloak-public: https://demo.lebezee.com/auth/realms/transaction-aggregation
+    keycloak-internal: http://keycloak.transaction-aggregation.local:8080/auth/realms/transaction-aggregation
+    # Cloud Map names.
+    worker: http://transaction-aggregator-ingestion-worker.transaction-aggregation.local:8081
+    api: http://transaction-aggregation-api.transaction-aggregation.local:8080

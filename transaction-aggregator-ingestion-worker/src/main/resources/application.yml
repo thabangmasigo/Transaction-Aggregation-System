@@ -6,9 +6,28 @@ spring:
   config:
     # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
     # a run without them (tests, or DB_PASSWORD set) still starts.
-    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
+    import:
+      - optional:configtree:${SECRETS_DIR:/run/secrets}/
+      # Deployment settings (config-repo/), see spring.cloud.config.
+      - optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   application:
     name: transaction-aggregator-ingestion-worker
+  cloud:
+    config:
+      # The deployment settings (config-repo/, served by the config server), for the profile in SPRING_PROFILES_ACTIVE.
+      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, this file's values apply. Read at startup
+      # only, so a change applies on the next start; without the config server, the start fails rather than running
+      # on this file's local defaults.
+      enabled: ${CONFIG_SERVER_ENABLED:false}
+      fail-fast: true
+      # Waits up to about 2 minutes for the config server (e.g. when both start at once).
+      retry:
+        enabled: true
+        # Milliseconds.
+        initial-interval: 2000
+        multiplier: 1.5
+        max-interval: 15000
+        max-attempts: 12
   # File ingestion's tracking, in its own schema of the shared Postgres; only the worker uses it. Point DB_URL at a
   # separate database in production. Transaction events don't need the database.
   datasource:

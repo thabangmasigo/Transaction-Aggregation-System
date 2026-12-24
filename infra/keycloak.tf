@@ -168,7 +168,7 @@ resource "aws_ecs_task_definition" "keycloak" {
         { name = "KC_DB_URL", value = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}" },
         { name = "KC_DB_USERNAME", value = local.db_username },
         { name = "KC_DB_SCHEMA", value = "keycloak" },
-        # Within the database's connection budget (see db_environment).
+        # Within the database's connection budget (see the pool size in config-repo/application-aws.yml).
         { name = "KC_DB_POOL_MAX_SIZE", value = "8" },
         # Behind the load balancer at /auth: browsers use the public address, the gateway and the worker the
         # internal one (back channel), and tokens name the public one.

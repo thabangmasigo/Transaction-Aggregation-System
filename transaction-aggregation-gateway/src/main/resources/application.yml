@@ -15,7 +15,10 @@ server:
 spring:
   config:
     # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets).
-    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
+    import:
+      - optional:configtree:${SECRETS_DIR:/run/secrets}/
+      # Deployment settings (config-repo/), see spring.cloud.config.
+      - optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   application:
     name: transaction-aggregation-gateway
   # Sessions (and the users' tokens in them) are kept in the database, schema gateway, so any instance can serve any
@@ -51,29 +54,44 @@ spring:
             redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
             scope: openid,profile,email
         # Set out endpoint by endpoint instead of discovered from the issuer: the browser reaches Keycloak at its public
-        # address (KEYCLOAK_PUBLIC_URL), the gateway at an internal one (KEYCLOAK_INTERNAL_URL).
+        # address (gateway.urls.keycloak-public), the gateway at an internal one (gateway.urls.keycloak-internal).
         provider:
           keycloak:
-            authorization-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/auth
-            token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/token
-            jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/certs
-            user-info-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/userinfo
+            authorization-uri: ${gateway.urls.keycloak-public}/protocol/openid-connect/auth
+            token-uri: ${gateway.urls.keycloak-internal}/protocol/openid-connect/token
+            jwk-set-uri: ${gateway.urls.keycloak-internal}/protocol/openid-connect/certs
+            user-info-uri: ${gateway.urls.keycloak-internal}/protocol/openid-connect/userinfo
             user-name-attribute: preferred_username
   cloud:
+    config:
+      # The deployment settings (config-repo/, served by the config server), for the profile in SPRING_PROFILES_ACTIVE.
+      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, this file's values apply. Read at startup
+      # only, so a change applies on the next start; without the config server, the start fails rather than running
+      # on this file's local defaults.
+      enabled: ${CONFIG_SERVER_ENABLED:false}
+      fail-fast: true
+      # Waits up to about 2 minutes for the config server (e.g. when both start at once).
+      retry:
+        enabled: true
+        # Milliseconds.
+        initial-interval: 2000
+        multiplier: 1.5
+        max-interval: 15000
+        max-attempts: 12
     gateway:
       server:
         webmvc:
           # The user's access token goes along (TokenRelay, refreshed when it expires); their session cookie doesn't.
           routes:
             - id: files
-              uri: ${WORKER_URL:http://localhost:8081}
+              uri: ${gateway.urls.worker}
               predicates:
                 - Path=/api/v1/files/**
               filters:
                 - TokenRelay=
                 - RemoveRequestHeader=Cookie
             - id: transactions
-              uri: ${API_URL:http://localhost:8080}
+              uri: ${gateway.urls.api}
               predicates:
                 - Path=/api/v1/transactions/**
               filters:
@@ -81,8 +99,16 @@ spring:
                 - RemoveRequestHeader=Cookie
 
 gateway:
+  # Where the services are, each set once here (or in config-repo/ for a deployment) and used by the settings above.
+  urls:
+    # Keycloak's realm as browsers reach it, and as the gateway does (they differ when Keycloak has another name inside
+    # the network).
+    keycloak-public: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}
+    keycloak-internal: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}
+    worker: ${WORKER_URL:http://localhost:8081}
+    api: ${API_URL:http://localhost:8080}
   keycloak:
-    end-session-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}/protocol/openid-connect/logout
+    end-session-uri: ${gateway.urls.keycloak-public}/protocol/openid-connect/logout
 
 management:
   # Health and metrics on their own port, which the load balancer doesn't route to.

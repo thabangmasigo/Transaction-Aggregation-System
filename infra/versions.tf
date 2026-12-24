@@ -52,12 +52,13 @@ locals {
   azs = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 
   # Service discovery (Cloud Map): the worker calls the API, and the collector scrapes both, by these names.
-  namespace    = "${var.name}.local"
-  api_dns      = "transaction-aggregation-api.${local.namespace}"
-  worker_dns   = "transaction-aggregator-ingestion-worker.${local.namespace}"
-  db_name      = "transactions"
-  db_username  = "transactions"
-  worker_group = "transaction-aggregator-ingestion-worker"
+  namespace         = "${var.name}.local"
+  api_dns           = "transaction-aggregation-api.${local.namespace}"
+  worker_dns        = "transaction-aggregator-ingestion-worker.${local.namespace}"
+  config_server_dns = "config-server.${local.namespace}"
+  db_name           = "transactions"
+  db_username       = "transactions"
+  worker_group      = "transaction-aggregator-ingestion-worker"
 
   https = var.domain_name != ""
   # How people reach the demo.

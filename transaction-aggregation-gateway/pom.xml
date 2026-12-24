@@ -2,7 +2,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-	<!-- Boot 4.2 with Spring Cloud 2026.0, the release train its gateway is built for; the other services stay on 4.1. -->
+	<!-- Boot 4.2 with Spring Cloud 2026.0 (its gateway and config client), like the other services. -->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
@@ -35,6 +35,11 @@
 		</dependencies>
 	</dependencyManagement>
 	<dependencies>
+		<!-- Deployment settings from the config server (config-repo/), read at startup; off unless CONFIG_SERVER_ENABLED. -->
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-config</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>

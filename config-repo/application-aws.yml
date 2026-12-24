@@ -1,0 +1,13 @@
+# Deployment settings for every service on AWS (profile aws), served by the config server. Each service's own file
+# (<service>-aws.yml) is applied over this one. Values come from the Terraform stack; if it's rebuilt, update them from
+# the outputs named here (the deploy workflow warns when they differ).
+
+spring:
+  datasource:
+    # jdbc:postgresql://<output db_endpoint>/transactions
+    url: jdbc:postgresql://transaction-aggregation.cto0km422l91.eu-north-1.rds.amazonaws.com:5432/transactions
+    username: transactions
+    hikari:
+      # Tasks x pool size, plus Keycloak's pool (8), must stay under the micro instance's connection limit (about 80):
+      # at most 4 API, 6 worker and 3 gateway tasks of 5 each.
+      maximum-pool-size: 5
