@@ -170,9 +170,11 @@ locals {
     db_from_keycloak      = [aws_security_group.db.id, 5432, aws_security_group.keycloak.id, "Postgres from Keycloak"]
     db_from_api           = [aws_security_group.db.id, 5432, aws_security_group.api.id, "Postgres from the API"]
     db_from_worker        = [aws_security_group.db.id, 5432, aws_security_group.worker.id, "Postgres from the worker"]
-    kafka_from_worker     = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
-    kafka_from_collector  = [aws_security_group.kafka.id, 9092, aws_security_group.collector.id, "Kafka from kafka-exporter"]
-    grafana_from_alb      = [aws_security_group.grafana.id, 3000, aws_security_group.alb.id, "Grafana from the load balancer"]
+    # For looking at the data: an SSM port-forwarding session through the Kafka host (the db_tunnel_command output).
+    db_from_kafka        = [aws_security_group.db.id, 5432, aws_security_group.kafka.id, "Postgres via SSM port forwarding on the Kafka host"]
+    kafka_from_worker    = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
+    kafka_from_collector = [aws_security_group.kafka.id, 9092, aws_security_group.collector.id, "Kafka from kafka-exporter"]
+    grafana_from_alb     = [aws_security_group.grafana.id, 3000, aws_security_group.alb.id, "Grafana from the load balancer"]
   }
 }
 

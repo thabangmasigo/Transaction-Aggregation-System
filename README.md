@@ -216,6 +216,11 @@ images workflow and uses the pull request's own images (`v<next>-pr.<number>`); 
 main applies: a run from a pull request or another branch never has an apply job, and its role couldn't change
 anything anyway. Pull requests from forks aren't planned (GitHub gives them no secrets).
 
+Looking at the data: the database only accepts connections from inside the VPC. Install the Session Manager plugin
+(`brew install --cask session-manager-plugin`), run the `db_tunnel_command` output (it forwards `localhost:15432` to
+the database through the Kafka host, with no open ports) and connect to `localhost:15432`, database and user
+`transactions`, SSL required, with the password from the `db_password_parameter` output.
+
 Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow with `destroy`, then approve.
 
 State is in the bootstrap's S3 bucket, so local runs work too:
