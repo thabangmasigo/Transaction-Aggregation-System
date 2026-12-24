@@ -1,7 +1,8 @@
 # Postgres (RDS) and the files bucket (S3). Kafka is in kafka.tf.
 
-# --- Database password: generated per apply but only sent when db_password_version changes. Write-only arguments
-# keep it out of the Terraform state. ---
+# --- Database password: generated per apply but only stored in SSM when db_password_version changes. The database
+# takes it from SSM, not from the generator, so the two always match, even when they're created by different applies
+# (e.g. a deploy that failed after creating the parameter). Write-only arguments keep it out of the Terraform state. ---
 
 ephemeral "random_password" "db" {
   length  = 32
@@ -14,6 +15,12 @@ resource "aws_ssm_parameter" "db_password" {
   type             = "SecureString"
   value_wo         = ephemeral.random_password.db.result
   value_wo_version = var.db_password_version
+}
+
+# Read back after it's written (it depends on the parameter), only for the database's password.
+ephemeral "aws_ssm_parameter" "db_password" {
+  arn             = aws_ssm_parameter.db_password.arn
+  with_decryption = true
 }
 
 # --- RDS PostgreSQL: the smallest instance, single-AZ (PoC). Both services share it, each with its own schema. ---
@@ -33,7 +40,7 @@ resource "aws_db_instance" "this" {
   storage_encrypted   = true
   db_name             = local.db_name
   username            = local.db_username
-  password_wo         = ephemeral.random_password.db.result
+  password_wo         = ephemeral.aws_ssm_parameter.db_password.value
   password_wo_version = var.db_password_version
 
   db_subnet_group_name   = aws_db_subnet_group.this.name
