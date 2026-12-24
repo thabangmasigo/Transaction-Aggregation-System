@@ -39,6 +39,9 @@ instances can run safely (see leader election in the file ingestion decisions), 
 one at a time, so file throughput doesn't grow with instances. Kafka can't remove partitions, so a topic created with
 more has to be deleted and recreated. Processing files in parallel would need per-file (or per-partition) ownership
 instead of a single leader, and partitions added back.
+10. There is no filename checks to ensure file uploads are unique for easier audit trail. At the time of this comment 
+    I decided this was not as import because file metadata includes when it was uploaded. Now I'm thinking I should also
+    have audit of who uploaded the file.
 
 Aggregation API decisions:
 1. Data access stays on plain JDBC (NamedParameterJdbcTemplate) rather than JPA entity models. Aggregates are grouped
