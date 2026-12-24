@@ -74,7 +74,8 @@ variable "worker_scale_out_lag" {
 variable "db_password_version" {
   description = "Increase to generate and apply a new database password (then redeploy the services)."
   type        = number
-  default     = 1
+  # 2: realigns the database with the parameter after they were created with different passwords.
+  default = 2
 }
 
 variable "force_destroy_bucket" {
