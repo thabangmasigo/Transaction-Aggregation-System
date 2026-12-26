@@ -3,7 +3,12 @@
 # --- The master database user's password: generated per apply but only stored in SSM when its version
 # (secret_versions["db-password"]) changes. The database takes it from SSM, not from the generator, so the two always
 # match, even when they're created by different applies (e.g. a deploy that failed after creating the parameter).
-# Write-only arguments keep it out of the Terraform state. Only db-setup (db-setup.tf) logs in with it. ---
+# Write-only arguments keep it out of the Terraform state. Only db-setup (db-setup.tf) logs in with it (and
+# administration, through the tunnel); its description predates that and is kept as it is, see below. ---
+#
+# Changing anything else about these parameters (description, type, ...) without increasing the version fails the
+# apply: the provider puts the parameter again but sends the write-only value only when the version changes, so SSM
+# gets an empty value. Make such a change together with a version increase (which also rotates the secret).
 
 ephemeral "random_password" "db" {
   length  = 32
@@ -12,14 +17,15 @@ ephemeral "random_password" "db" {
 
 resource "aws_ssm_parameter" "db_password" {
   name             = "/${local.name}/db-password"
-  description      = "Postgres master user (transactions); used only by db-setup and for administration"
+  description      = "Postgres password for the transactions user; injected into the services as DB_PASSWORD"
   type             = "SecureString"
   value_wo         = ephemeral.random_password.db.result
   value_wo_version = var.secret_versions["db-password"]
 }
 
 # --- Each service's own database user (postgres/setup/ creates them and sets their passwords), named like the schema
-# it owns. Generated and stored the same way, versions in secret_versions["db-<user>-password"]. ---
+# it owns. Generated and stored the same way, versions in secret_versions["db-<user>-password"] (and the same caveat:
+# change their other attributes only with a version increase). ---
 
 ephemeral "random_password" "db_user" {
   for_each = local.db_users
