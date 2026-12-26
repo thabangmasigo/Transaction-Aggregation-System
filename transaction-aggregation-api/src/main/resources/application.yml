@@ -34,6 +34,12 @@ spring:
     problemdetails:
       enabled: true
 
+logging:
+  pattern:
+    # Each log line written while handling a request starts with its id (see RequestLoggingFilter), e.g.
+    # "[3f6c0a6e-...] "; lines outside a request have none.
+    correlation: "%replace([%X{requestId:-}] ){'^\\[\\] $', ''}"
+
 management:
   # Actuator on its own port, so health and metrics are reachable by infrastructure but never exposed with the API.
   server:

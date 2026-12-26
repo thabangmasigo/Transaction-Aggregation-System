@@ -93,6 +93,12 @@ gateway:
   keycloak:
     end-session-uri: ${gateway.urls.keycloak-public}/protocol/openid-connect/logout
 
+logging:
+  pattern:
+    # Each log line written while handling a request starts with its id and the signed-in user (see
+    # RequestLoggingFilter), e.g. "[3f6c0a6e-...,demo-user] "; lines outside a request have none.
+    correlation: "%replace([%X{requestId:-},%X{user:-}] ){'^\\[,\\] $', ''}"
+
 management:
   # Health and metrics on their own port, which the load balancer doesn't route to.
   server:

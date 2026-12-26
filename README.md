@@ -370,6 +370,19 @@ reachable with its listener running (`kafka`). These are in the readiness group 
 instance out of traffic without restarting it. blackbox-exporter probes both endpoints, so Prometheus sees a service
 that is running but unhealthy, not just one that is down.
 
+**Logs.** The API, worker and gateway log every request on entry (method, path and query, caller, size) and on
+exit (status, time taken, user), except actuator requests and the UI's static assets. Every line written while
+handling a request carries its id and, once signed in, the user (MDC, `logging.pattern.correlation`):
+
+```
+... [nio-8000-exec-1] [6858b368-2a5c-4a6c-87d8-948900887dbf,demo-user] c.t.gateway.web.RequestLoggingFilter : Response 200 to GET /api/v1/files in 42 ms
+```
+
+The gateway gives each request its id (a caller's own `X-Request-Id` is kept if it is a plain token of up to 64
+characters), returns it in the response's `X-Request-Id` and forwards it to the worker or API, which log the same id.
+To follow a request, search the services' logs for its id (CloudWatch Logs on AWS). The user is the Keycloak username
+at the gateway and the token's subject (`sub`) at the worker; the API has no users.
+
 **Metrics** (beyond JVM, HTTP, database pool and Kafka client metrics):
 
 | Metric | From | Meaning |

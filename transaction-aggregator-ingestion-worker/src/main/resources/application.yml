@@ -73,6 +73,12 @@ transaction-aggregator:
       # worker instance). Not configurable for that reason.
       partitions: 1
 
+logging:
+  pattern:
+    # Each log line written while handling a request starts with its id and the signed-in user (see
+    # RequestLoggingFilter), e.g. "[3f6c0a6e-...,9b1d...] "; lines outside a request have none.
+    correlation: "%replace([%X{requestId:-},%X{user:-}] ){'^\\[,\\] $', ''}"
+
 management:
   endpoints:
     web:

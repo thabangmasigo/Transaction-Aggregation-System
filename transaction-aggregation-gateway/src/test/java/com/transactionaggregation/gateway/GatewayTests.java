@@ -121,6 +121,33 @@ class GatewayTests {
 	}
 
 	@Test
+	void givesEachRequestAnIdAndSendsItAlong() throws Exception {
+		String requestId = this.mvc.perform(get("/api/v1/files").with(user()))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getHeader("X-Request-Id");
+
+		assertThat(requestId).isNotBlank();
+		assertThat(forwarded.getFirst().get("X-Request-Id")).containsExactly(requestId);
+	}
+
+	@Test
+	void keepsTheCallersRequestIdOnlyIfItLooksLikeOne() throws Exception {
+		this.mvc.perform(get("/api/v1/files").with(user()).header("X-Request-Id", "from-the-caller.1"))
+			.andExpect(header().string("X-Request-Id", "from-the-caller.1"));
+		assertThat(forwarded.getFirst().get("X-Request-Id")).containsExactly("from-the-caller.1");
+
+		String forged = this.mvc
+			.perform(get("/api/v1/files").with(user()).header("X-Request-Id", "x\" INFO forged log line"))
+			.andReturn()
+			.getResponse()
+			.getHeader("X-Request-Id");
+		assertThat(forged).isNotBlank().doesNotContain(" ");
+		assertThat(forwarded.get(1).get("X-Request-Id")).containsExactly(forged);
+	}
+
+	@Test
 	void needsTheCsrfTokenForChanges() throws Exception {
 		this.mvc.perform(post("/api/v1/files/f1/cancel").with(user())).andExpect(status().isForbidden());
 		assertThat(forwarded).isEmpty();
