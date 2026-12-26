@@ -27,7 +27,7 @@ resource "aws_ssm_parameter" "keycloak" {
   name             = "/${local.name}/${each.key}"
   type             = "SecureString"
   value_wo         = ephemeral.random_password.keycloak[each.key].result
-  value_wo_version = 1
+  value_wo_version = var.secret_versions[each.key]
 }
 
 resource "aws_s3_object" "keycloak_realm" {
@@ -127,21 +127,6 @@ resource "aws_ecs_task_definition" "keycloak" {
 
   container_definitions = jsonencode([
     {
-      # Keycloak's tables go in their own schema of the shared database, which must exist first.
-      name      = "schema"
-      image     = "postgres:17"
-      essential = false
-      command   = ["psql", "-v", "ON_ERROR_STOP=1", "-c", "CREATE SCHEMA IF NOT EXISTS keycloak"]
-      environment = [
-        { name = "PGHOST", value = aws_db_instance.this.address },
-        { name = "PGDATABASE", value = local.db_name },
-        { name = "PGUSER", value = local.db_username },
-        { name = "PGSSLMODE", value = "require" },
-      ]
-      secrets          = [{ name = "PGPASSWORD", valueFrom = aws_ssm_parameter.db_password.arn }]
-      logConfiguration = local.keycloak_log
-    },
-    {
       name             = "realm"
       image            = "amazon/aws-cli:2.40.0"
       essential        = false
@@ -155,7 +140,6 @@ resource "aws_ecs_task_definition" "keycloak" {
       essential = true
       command   = ["start", "--import-realm"]
       dependsOn = [
-        { containerName = "schema", condition = "SUCCESS" },
         { containerName = "realm", condition = "SUCCESS" },
       ]
       portMappings = [
@@ -166,9 +150,10 @@ resource "aws_ecs_task_definition" "keycloak" {
       environment = [
         { name = "KC_DB", value = "postgres" },
         { name = "KC_DB_URL", value = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}" },
-        { name = "KC_DB_USERNAME", value = local.db_username },
+        # Its own user and schema, created by db-setup (db-setup.tf).
+        { name = "KC_DB_USERNAME", value = "keycloak" },
         { name = "KC_DB_SCHEMA", value = "keycloak" },
-        # Within the database's connection budget (see db_environment).
+        # Within the database's connection budget (see the pool size in config-repo/application-aws.yml).
         { name = "KC_DB_POOL_MAX_SIZE", value = "8" },
         # Behind the load balancer at /auth: browsers use the public address, the gateway and the worker the
         # internal one (back channel), and tokens name the public one.
@@ -185,7 +170,7 @@ resource "aws_ecs_task_definition" "keycloak" {
         { name = "KC_REALM_SSL_REQUIRED", value = local.https ? "external" : "none" },
       ]
       secrets = [
-        { name = "KC_DB_PASSWORD", valueFrom = aws_ssm_parameter.db_password.arn },
+        { name = "KC_DB_PASSWORD", valueFrom = aws_ssm_parameter.db_user_password["keycloak"].arn },
         { name = "KC_BOOTSTRAP_ADMIN_PASSWORD", valueFrom = aws_ssm_parameter.keycloak["keycloak-admin-password"].arn },
         { name = "GATEWAY_CLIENT_SECRET", valueFrom = aws_ssm_parameter.keycloak["gateway-client-secret"].arn },
         { name = "DEMO_USER_PASSWORD", valueFrom = aws_ssm_parameter.keycloak["demo-user-password"].arn },
@@ -229,5 +214,6 @@ resource "aws_ecs_service" "keycloak" {
     rollback = true
   }
 
-  depends_on = [aws_lb_listener_rule.keycloak]
+  # Its database user must exist first.
+  depends_on = [aws_lb_listener_rule.keycloak, terraform_data.db_setup]
 }

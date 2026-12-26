@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import com.transactionaggregation.ingestion.web.RequestLoggingFilter;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -14,12 +16,15 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 /**
  * The file API ({@code /api/**}) needs a user's access token from Keycloak, as the
  * gateway relays it; everything else (actuator: health, metrics) stays open, as before.
  * Stateless: no sessions or cookies, so no CSRF protection is needed either. The user's
  * Keycloak realm roles become authorities {@code ROLE_<role>} (e.g. {@code ROLE_admin}).
+ * Once authenticated, the user goes into the request's logs
+ * ({@link RequestLoggingFilter.User}).
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
@@ -31,7 +36,8 @@ public class SecurityConfiguration {
 			.oauth2ResourceServer((resourceServer) -> resourceServer
 				.jwt((jwt) -> jwt.jwtAuthenticationConverter(keycloakRealmRoles())))
 			.sessionManagement((sessions) -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.csrf((csrf) -> csrf.disable());
+			.csrf((csrf) -> csrf.disable())
+			.addFilterAfter(new RequestLoggingFilter.User(), AnonymousAuthenticationFilter.class);
 		return http.build();
 	}
 

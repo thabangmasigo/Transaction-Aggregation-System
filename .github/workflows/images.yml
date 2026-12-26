@@ -21,6 +21,7 @@ on:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
       - transaction-aggregation-gateway/**
+      - transaction-aggregation-config-server/**
       - config/**
       - .github/workflows/images.yml
   pull_request:
@@ -30,6 +31,7 @@ on:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
       - transaction-aggregation-gateway/**
+      - transaction-aggregation-config-server/**
       - config/**
       - .github/workflows/images.yml
 
@@ -42,7 +44,7 @@ permissions:
   contents: read
 
 env:
-  SERVICES: transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway
+  SERVICES: transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway transaction-aggregation-config-server
   ECR_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX || 'transaction-aggregation' }}
   GH_REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number }}

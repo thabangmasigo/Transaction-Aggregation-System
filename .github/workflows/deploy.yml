@@ -29,6 +29,7 @@ on:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
       - transaction-aggregation-gateway/**
+      - transaction-aggregation-config-server/**
       - config/**
   pull_request:
     branches: [main]
@@ -41,6 +42,7 @@ on:
       - transaction-aggregation-api/**
       - transaction-aggregator-ingestion-worker/**
       - transaction-aggregation-gateway/**
+      - transaction-aggregation-config-server/**
       - config/**
       - .github/workflows/deploy.yml
   workflow_dispatch:
@@ -234,7 +236,7 @@ jobs:
             exit 1
           fi
           if [ "$ACTION" != destroy ]; then
-            for service in transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway; do
+            for service in transaction-aggregation-api transaction-aggregator-ingestion-worker transaction-aggregation-gateway transaction-aggregation-config-server; do
               if ! aws ecr describe-images --repository-name "$PREFIX/$service" --image-ids "imageTag=$release" >/dev/null 2>&1; then
                 # A plan-only run doesn't deploy, so this needn't stop it (a pull request may add a service).
                 if [ "$CAN_APPLY" != true ]; then
@@ -326,6 +328,14 @@ jobs:
       # Exactly the plan that was approved; Terraform refuses it if the state changed since.
       - name: Apply
         run: terraform -chdir=infra apply tfplan
+
+      # config-repo/ holds values from the stack (the database, the bucket, URLs); warns where they no longer match,
+      # e.g. after a rebuild. Changing config-repo/ applies when the services next start.
+      - name: Check config-repo matches the stack
+        if: env.ACTION == 'apply'
+        run: |
+          terraform -chdir=infra output -json config_repo_values > "$RUNNER_TEMP/config-repo-values.json"
+          .github/scripts/check-config-repo.sh "$RUNNER_TEMP/config-repo-values.json" config-repo
 
       - name: Delete the saved plan
         if: always()

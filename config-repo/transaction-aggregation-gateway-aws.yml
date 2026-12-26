@@ -1,0 +1,33 @@
+# The gateway on AWS (profile aws), over application-aws.yml (the database) and its baked-in application.yml. Sets
+# everything its application-local.yml sets locally.
+
+server:
+  port: 8000
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        # Served over HTTPS (output url).
+        secure: true
+
+spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: gateway
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            # The SSM parameter keycloak gateway-client-secret, which ECS passes to the task as GATEWAY_CLIENT_SECRET.
+            client-secret: ${GATEWAY_CLIENT_SECRET}
+
+gateway:
+  urls:
+    # Keycloak's realm as browsers reach it (output url + /auth/realms/transaction-aggregation), and as the gateway
+    # does (Cloud Map name keycloak).
+    keycloak-public: https://demo.lebezee.com/auth/realms/transaction-aggregation
+    keycloak-internal: http://keycloak.transaction-aggregation.local:8080/auth/realms/transaction-aggregation
+    # Cloud Map names.
+    worker: http://transaction-aggregator-ingestion-worker.transaction-aggregation.local:8081
+    api: http://transaction-aggregation-api.transaction-aggregation.local:8080

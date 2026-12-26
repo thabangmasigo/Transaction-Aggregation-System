@@ -4,7 +4,7 @@
 
 # The image repositories belong to bootstrap/, so images outlive this stack; CI pushes to them.
 data "aws_ecr_repository" "service" {
-  for_each = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker", "transaction-aggregation-gateway"])
+  for_each = toset(["transaction-aggregation-api", "transaction-aggregator-ingestion-worker", "transaction-aggregation-gateway", "transaction-aggregation-config-server"])
   name     = "${local.name}/${each.key}"
 }
 
@@ -19,7 +19,7 @@ resource "aws_ecs_cluster" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "service" {
-  for_each          = toset(["api", "worker", "collector", "grafana", "kafka", "gateway", "keycloak"])
+  for_each          = toset(["api", "worker", "collector", "grafana", "kafka", "gateway", "keycloak", "config-server", "db-setup"])
   name              = "/ecs/${local.name}/${each.key}"
   retention_in_days = 7
 }
@@ -34,6 +34,7 @@ resource "aws_service_discovery_service" "service" {
     api      = "transaction-aggregation-api"
     worker   = "transaction-aggregator-ingestion-worker"
     keycloak = "keycloak"
+    config   = "config-server"
   }
   name = each.value
 
@@ -86,6 +87,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
       Resource = concat(
         [aws_ssm_parameter.db_password.arn, aws_ssm_parameter.grafana_admin_password.arn],
         [for parameter in aws_ssm_parameter.keycloak : parameter.arn],
+        [for parameter in aws_ssm_parameter.db_user_password : parameter.arn],
       )
     }]
   })
@@ -189,14 +191,18 @@ locals {
 locals {
   ecr = { for key, repo in data.aws_ecr_repository.service : key => repo.repository_url }
 
-  db_environment = [
-    { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.this.endpoint}/${local.db_name}" },
-    { name = "DB_USERNAME", value = local.db_username },
-    # Instances x pool size, plus Keycloak's pool (8), must stay under the micro instance's connection limit (about
-    # 80): at most 4 API, 6 worker and 3 gateway tasks of 5 each.
-    { name = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE", value = "5" },
+  # The API, the worker and the gateway get only what they need to reach their settings: everything else they use is
+  # in their baked-in application.yml or in config-repo/ (profile aws), served by the config server. Don't add other
+  # environment variables here; they would override config-repo/ unseen. Secrets come from SSM (secrets).
+  config_client_environment = [
+    { name = "SPRING_PROFILES_ACTIVE", value = "aws" },
+    { name = "CONFIG_SERVER_ENABLED", value = "true" },
+    { name = "CONFIG_SERVER_URL", value = "http://${local.config_server_dns}:8888" },
   ]
-  db_secrets = [{ name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_password.arn }]
+  # Each service's own database user's password (the username is in config-repo/), referenced there as ${DB_PASSWORD}.
+  db_secrets = { for user, service in local.db_users : service => [
+    { name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_user_password[user].arn },
+  ] }
 }
 
 resource "aws_ecs_task_definition" "api" {
@@ -221,8 +227,8 @@ resource "aws_ecs_task_definition" "api" {
       { containerPort = 8080, protocol = "tcp" },
       { containerPort = 8090, protocol = "tcp" },
     ]
-    environment = local.db_environment
-    secrets     = local.db_secrets
+    environment = local.config_client_environment
+    secrets     = local.db_secrets["transaction-aggregation-api"]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -257,18 +263,8 @@ resource "aws_ecs_task_definition" "worker" {
     ]
     # On scale-in: time to stop at the next record, finish the batch and release the file processing lease.
     stopTimeout = 60
-    # One broker, so topics keep the defaults of one replica (TOPIC_*_REPLICAS).
-    environment = concat(local.db_environment, [
-      { name = "KAFKA_BOOTSTRAP_SERVERS", value = local.kafka_bootstrap },
-      { name = "AGGREGATION_API_BASE_URL", value = "http://${local.api_dns}:8080" },
-      { name = "AWS_REGION", value = var.region },
-      { name = "BAD_FILES_BUCKET", value = aws_s3_bucket.files.bucket },
-      # The file API (through the gateway): uploads, and checking users' tokens.
-      { name = "FILES_UPLOAD_BUCKET", value = aws_s3_bucket.files.bucket },
-      { name = "KEYCLOAK_ISSUER_URI", value = local.keycloak_public_realm },
-      { name = "KEYCLOAK_JWK_SET_URI", value = "${local.keycloak_internal_realm}/protocol/openid-connect/certs" },
-    ])
-    secrets = local.db_secrets
+    environment = local.config_client_environment
+    secrets     = local.db_secrets["transaction-aggregator-ingestion-worker"]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -308,6 +304,9 @@ resource "aws_ecs_service" "api" {
     # Autoscaling owns the task count.
     ignore_changes = [desired_count]
   }
+
+  # Its settings come from the config server at startup; its database user must exist.
+  depends_on = [aws_ecs_service.config_server, terraform_data.db_setup]
 }
 
 resource "aws_ecs_service" "worker" {
@@ -337,7 +336,7 @@ resource "aws_ecs_service" "worker" {
   }
 
   # The worker calls the API, and creates its topics on Kafka at startup.
-  depends_on = [aws_ecs_service.api, aws_volume_attachment.kafka]
+  depends_on = [aws_ecs_service.api, aws_ecs_service.config_server, aws_volume_attachment.kafka, terraform_data.db_setup]
 }
 
 # --- Autoscaling ---

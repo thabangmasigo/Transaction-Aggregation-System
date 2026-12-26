@@ -1,36 +1,49 @@
-server:
-  port: ${SERVER_PORT:8080}
-
 spring:
   config:
-    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
-    # a run without them (tests, or DB_PASSWORD set) still starts.
-    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
+    # Deployment settings (config-repo/), see spring.cloud.config. Locally, secrets come in through
+    # application-local.yml instead.
+    import:
+      - optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   application:
     name: transaction-aggregation-api
+  cloud:
+    config:
+      # The deployment settings (config-repo/, served by the config server), for the profile in SPRING_PROFILES_ACTIVE.
+      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, profile local (application-local.yml)
+      # applies instead. Read at startup only, so a change applies on the next start; without the config server, the
+      # start fails rather than running without its settings.
+      enabled: ${CONFIG_SERVER_ENABLED:false}
+      fail-fast: true
+      # Waits up to about 2 minutes for the config server (e.g. when both start at once).
+      retry:
+        enabled: true
+        # Milliseconds.
+        initial-interval: 2000
+        multiplier: 1.5
+        max-interval: 15000
+        max-attempts: 12
+  # The transactions, in the API's own schema of the shared Postgres, owned by its own user (aggregation). Where the
+  # database is (url, username, password) is set per environment.
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
-    username: ${DB_USERNAME:transactions}
-    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
-    password: ${DB_PASSWORD:}
+    hikari:
+      schema: aggregation
+  flyway:
+    schemas: aggregation
+    default-schema: aggregation
   mvc:
     problemdetails:
       enabled: true
 
-transaction-aggregation:
-  ingestion:
-    max-batch-size: ${INGESTION_MAX_BATCH_SIZE:1000}
-  aggregation:
-    max-range-days: ${AGGREGATION_MAX_RANGE_DAYS:366}
-    max-dimensions: ${AGGREGATION_MAX_DIMENSIONS:3}
-    default-page-size: ${AGGREGATION_DEFAULT_PAGE_SIZE:100}
-    max-page-size: ${AGGREGATION_MAX_PAGE_SIZE:1000}
-    default-time-zone: ${AGGREGATION_DEFAULT_TIME_ZONE:Africa/Johannesburg}
+logging:
+  pattern:
+    # Each log line written while handling a request starts with its id (see RequestLoggingFilter), e.g.
+    # "[3f6c0a6e-...] "; lines outside a request have none.
+    correlation: "%replace([%X{requestId:-}] ){'^\\[\\] $', ''}"
 
 management:
   # Actuator on its own port, so health and metrics are reachable by infrastructure but never exposed with the API.
   server:
-    port: ${MANAGEMENT_PORT:8090}
+    port: 8090
   endpoints:
     web:
       exposure:

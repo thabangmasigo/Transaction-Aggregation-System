@@ -1,0 +1,91 @@
+# The ingestion worker on AWS (profile aws), over application-aws.yml (the database) and its baked-in application.yml.
+# Sets everything its application-local.yml sets locally.
+
+server:
+  # The file API and actuator.
+  port: 8081
+
+spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: file_ingestion
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak's realm as browsers know it (output url + /auth/realms/transaction-aggregation), and its signing
+          # keys at its internal address (Cloud Map name keycloak).
+          issuer-uri: https://demo.lebezee.com/auth/realms/transaction-aggregation
+          jwk-set-uri: http://keycloak.transaction-aggregation.local:8080/auth/realms/transaction-aggregation/protocol/openid-connect/certs
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
+  kafka:
+    # Output kafka_bootstrap.
+    bootstrap-servers: 10.20.0.10:9092
+    consumer:
+      group-id: transaction-aggregator-ingestion-worker
+      # At or below transaction-aggregator.aggregation-api.batch-size.
+      max-poll-records: 500
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 30s
+
+transaction-aggregator:
+  aggregation-api:
+    # The API's Cloud Map name.
+    base-url: http://transaction-aggregation-api.transaction-aggregation.local:8080
+    batch-size: 500
+  files:
+    # Empty: host name plus a random suffix, so each task differs.
+    instance-id: ""
+    leadership:
+      lease-duration: 30s
+      renew-interval: 10s
+    consumer-group: transaction-aggregator-file-intake
+    poll-interval: 2s
+    outbox-relay-interval: 1s
+    max-attempts: 10
+    retry-initial-delay: 5s
+    retry-max-delay: 5m
+    bad-record-retention: 30d
+    bad-record-purge-interval: 1h
+    # Output files_bucket, for both.
+    bad-files:
+      bucket: transaction-aggregation-files-319177464544
+      prefix: bad-transactions/
+    s3:
+      # Output region. AWS S3 itself (no endpoint), with the task role's credentials.
+      region: eu-north-1
+      endpoint: ""
+      path-style-access: false
+    uploads:
+      bucket: transaction-aggregation-files-319177464544
+      prefix: incoming/
+  # One broker (output kafka_bootstrap), so one replica each.
+  topics:
+    transaction-events:
+      name: transaction-events
+      partitions: 6
+      replicas: 1
+      min-in-sync-replicas: 1
+      retention: 7d
+    bad-transactions:
+      name: bad-transactions
+      partitions: 3
+      replicas: 1
+      min-in-sync-replicas: 1
+      retention: 30d
+    file-events:
+      name: transaction-files
+      replicas: 1
+      min-in-sync-replicas: 1
+      retention: 30d
+    file-outcomes:
+      name: transaction-file-outcomes
+      partitions: 3
+      replicas: 1
+      min-in-sync-replicas: 1
+      retention: 1d

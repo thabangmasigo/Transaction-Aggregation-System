@@ -6,10 +6,12 @@ A proof of concept for a transaction aggregation system
 | Service | Port | Role |
 |---|---|---|
 | `transaction-aggregation-gateway` | 8000 (UI and APIs), 8001 (actuator) | The way in for users: the demo UI, sign-in with Keycloak, and the APIs proxied with the user's token. Sessions in its own `gateway` schema |
+| `config-server` | 8888 (this machine only) | Serves `config-repo/`, the services' deployment settings (Spring Cloud Config Server). Used on AWS; locally it shows what AWS tasks receive (`curl localhost:8888/<service>/aws`) |
 | `keycloak` | 8180 (this machine only) | Users and login (OpenID Connect): realm `transaction-aggregation` with the demo users |
 | `transaction-aggregation-api` | 8080 (API), 8090 (actuator) | Stores transactions and serves aggregate queries |
 | `transaction-aggregator-ingestion-worker` | 8081 (file API and actuator) | Ingests transactions into the API from three sources: transaction events on Kafka, files in S3 announced by file events, and files uploaded through its file API. Tracks files in its own `file_ingestion` schema |
-| `postgres` | 5432 (this machine only) | Transaction storage (schema `public`, only the API), file tracking (schema `file_ingestion`, only the worker) and the gateway's sessions (schema `gateway`) |
+| `postgres` | 5432 (this machine only) | Transaction storage (schema `aggregation`, only the API), file tracking (schema `file_ingestion`, only the worker) and the gateway's sessions (schema `gateway`); each service logs in as its own user, which owns only its schema (see [Database users](#database-users)) |
+| `db-setup` | - | Runs once per `up`, before the services: creates the database users and schemas, and sets the users' passwords from `secrets/` (`postgres/setup/`) |
 | `kafka` | 9092 (host), 29092 (in-network) | Transaction events (KRaft, single node) |
 | `s3` | 9000 (host), 9090 (in-network) | S3-compatible store for local runs (Adobe S3Mock): input and bad-transactions files |
 
@@ -81,7 +83,7 @@ credentials) are Docker Compose secrets: one file each in `secrets/`,
 which is git-ignored (`secrets.example/` lists them). Each is mounted read-only under `/run/secrets` in only the
 services that need it, never put in the environment, so `docker compose config` and `docker inspect` don't show them.
 The API and worker read theirs as Spring configuration (`spring.config.import: configtree`), the file name being the
-property name, e.g. `spring.datasource.password`; their `application.yml` holds no default passwords. To run a service
+property name, e.g. `spring.datasource.password`; their configuration holds no default passwords. To run a service
 outside Docker, set `DB_PASSWORD`, or point `SECRETS_DIR` at a folder of such files.
 
 Postgres only applies `secrets/postgres_password` when it creates its database. With a `postgres-data` volume created
@@ -101,7 +103,9 @@ container's secret file, e.g. `scripts/psql.sh -c "select count(*) from transact
 Health checks: `http://localhost:8090/actuator/health` (API) and `http://localhost:8081/actuator/health` (worker).
 Dashboards and alerts: see [Observability](#observability).
 
-To run a service from the IDE instead, start only the infrastructure (`docker compose up -d postgres kafka`); the defaults in each `application.yml` point at `localhost`.
+To run a service from the IDE instead, start only the infrastructure (`docker compose up -d postgres kafka`) and run
+it with profile `local` (`SPRING_PROFILES_ACTIVE=local`): the defaults in its `application-local.yml` point at
+`localhost`. Without a profile, a service has no database or URLs and doesn't start.
 
 Tests use Testcontainers, so they need Docker. Without a local JDK 25 they can be run in a container:
 
@@ -116,12 +120,13 @@ docker run --rm -v "$PWD":/workspace -w /workspace -v tas-m2:/root/.m2 \
 ## Deploying to AWS
 
 A PoC deployment with Terraform (`infra/`), sized for a small budget and the AWS free plan, which doesn't offer MSK
-or Amazon Managed Grafana: Kafka, Grafana and Keycloak are self-hosted. Always on, it costs roughly **$140-150 a
+or Amazon Managed Grafana: Kafka, Grafana and Keycloak are self-hosted. Always on, it costs roughly **$150-160 a
 month**, so deploy it for demos and tests and tear it down afterwards.
 
 | Concern | AWS |
 |---|---|
 | Gateway, API, worker, Keycloak | ECS Fargate (ARM64), 0.5 vCPU / 1 GB tasks |
+| Service settings | The config server (one task, 0.25 vCPU / 0.5 GB, Fargate's smallest) serves `config-repo/` from `main`; see [Configuration](#configuration) |
 | Gateway autoscaling | 1-3 tasks, on CPU (60%) and requests per task |
 | API autoscaling | 1-4 tasks, on CPU (60%); reached only by the gateway and the worker |
 | Worker autoscaling | 1-6 tasks, on its consumer lag on `transaction-events` (kafka-exporter's, published to CloudWatch by the collector) |
@@ -130,7 +135,7 @@ month**, so deploy it for demos and tests and tear it down afterwards.
 | Kafka | One KRaft broker (the same `apache/kafka` image and settings as locally) on a `t4g.small` EC2 instance, topics on a separate EBS volume that survives instance replacement; inside the VPC only, plaintext; shell through SSM Session Manager |
 | Postgres | RDS PostgreSQL 17, `db.t4g.micro`, single-AZ |
 | Files | S3 bucket; the worker uses its task role (no access keys) |
-| Database password | Generated by Terraform into SSM Parameter Store, never in the Terraform state |
+| Database passwords | One per service user plus the master user's, generated by Terraform into SSM Parameter Store, never in the Terraform state; the `db-setup` task (run by the apply) sets them in the database. See [Secrets](#secrets) |
 | Metrics, alerts | Amazon Managed Service for Prometheus with the same `alerts.yml`, alert emails via SNS |
 | Dashboards | Grafana as an ECS task reading Managed Prometheus, with the same dashboard; no state of its own (provisioned from files on each start); admin password in SSM Parameter Store (`grafana_admin_password_parameter` output) |
 | Logs | CloudWatch Logs, 7 days |
@@ -218,8 +223,9 @@ anything anyway. Pull requests from forks aren't planned (GitHub gives them no s
 
 Looking at the data: the database only accepts connections from inside the VPC. Install the Session Manager plugin
 (`brew install --cask session-manager-plugin`), run the `db_tunnel_command` output (it forwards `localhost:15432` to
-the database through the Kafka host, with no open ports) and connect to `localhost:15432`, database and user
-`transactions`, SSL required, with the password from the `db_password_parameter` output.
+the database through the Kafka host, with no open ports) and connect to `localhost:15432`, database `transactions`,
+SSL required: as the master user `transactions` (password: `db_password_parameter` output), or, to see only what a
+service sees, as its user (`db_users` and `db_password_parameters` outputs).
 
 Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow with `destroy`, then approve.
 
@@ -235,6 +241,94 @@ Kafka is only reachable inside the VPC,
 so the generator scripts can't publish events to it from your machine: run them from inside the VPC (for example as
 a one-off ECS task), which this PoC doesn't automate yet. The cost trade-offs (public subnets instead of NAT, a single
 Kafka broker, a single-AZ database, plain HTTP without a domain) are listed in `The Journey/MVP Assumptions.md`.
+
+## Configuration
+
+Every setting a service uses is in one of three places:
+
+| Where | What |
+|---|---|
+| `<service>/src/main/resources/application.yml` | Baked into the image: what's the same everywhere (schemas, health checks, metrics, routes, the management port) |
+| `<service>/src/main/resources/application-local.yml` | Baked into the image, profile `local`: what differs per environment (ports, the database, URLs, buckets, topics, tunables), with defaults for `localhost` and environment variables Docker Compose sets. Used locally and by the tests |
+| `config-repo/` | Profile `aws`: the same properties as `application-local.yml`, with the deployment's values. `application-aws.yml` for all services (the database), `<service>-aws.yml` for one. Served by the config server from `main`, applied over `application.yml` |
+
+A new environment-specific setting goes in both `application-local.yml` and the service's `config-repo/` file;
+`application.yml` has no environment variables (`${...}`) other than the config server's switches.
+
+Secrets aren't in any of them: locally they're Docker Compose secrets (`secrets/`), on AWS SSM parameters that ECS
+passes to the tasks as environment variables, which `config-repo/` names explicitly (e.g. `spring.datasource.password:
+${DB_PASSWORD}`; the config server serves the placeholder, the service fills it in).
+
+On AWS the task definitions set only `SPRING_PROFILES_ACTIVE=aws`, `CONFIG_SERVER_ENABLED=true` and
+`CONFIG_SERVER_URL`, plus the secrets (`config_client_environment` in `infra/ecs.tf`). Environment variables override
+`config-repo/`, so the task definitions set nothing else. Keycloak, Grafana, the collector and Kafka aren't Spring
+services; their settings stay in Terraform.
+
+- **Read at startup only.** Change a file in `config-repo/`, merge it, then restart the service:
+  `aws ecs update-service --cluster transaction-aggregation --service <name> --force-new-deployment` (or "Update
+  service > Force new deployment" in the console). A deploy of the same release doesn't restart anything.
+- **No start without it.** On AWS a service waits up to about 2 minutes for the config server, then fails to start
+  rather than run without its settings.
+- **Values from the stack** (the database host, the bucket, the Keycloak URLs) are written into `config-repo/` as they
+  are. After each apply, the deploy workflow compares them with the stack (`config_repo_values` output) and warns
+  where they differ, e.g. after a rebuild; update `config-repo/` and restart the services.
+- Locally, `config-server` (Docker Compose) serves the working copy's `config-repo/`, uncommitted changes included:
+  `curl localhost:8888/transaction-aggregator-ingestion-worker/aws` shows exactly what an AWS worker gets.
+
+## Secrets
+
+Secrets are generated, never written by hand or committed: locally `scripts/init-secrets.sh` writes random values to
+the git-ignored `secrets/` (Docker Compose secrets, mounted as files); on AWS Terraform generates them into SSM
+Parameter Store (SecureString) with write-only arguments, so they're never in the Terraform state, and ECS passes
+each task only its own. Configuration names them with a placeholder (`password: ${DB_PASSWORD}`), never the value.
+
+### Database users
+
+Each service has its own database user, named like the schema it owns, and no access to the others' schemas:
+
+| User = schema | Service |
+|---|---|
+| `aggregation` | The aggregation API (its `transactions` table) |
+| `file_ingestion` | The ingestion worker |
+| `gateway` | The gateway (sessions) |
+| `keycloak` | Keycloak (AWS only; locally it keeps its own dev store) |
+
+The master user (`transactions`) is for administration only: `db-setup` and looking at the data. `postgres/setup/`
+creates the users and schemas, hands existing tables to their owners (and moved the API's table from `public`), and
+sets every user's password. It changes only what differs, so it runs every time: locally the `db-setup` service
+before the services start, on AWS the `db-setup` ECS task, which the apply runs (`infra/db-setup.tf`) before deploying
+the services whenever the script, a password or the database changes. On AWS that uses the AWS CLI where Terraform
+runs (GitHub's runners have it).
+
+### Leak guard
+
+The **secrets** workflow runs on every pull request and push to main, and fails when:
+
+- a secret property (a password, secret, key, token or credentials) in `config-repo/` or a service's
+  `application*.yml` has a value instead of a placeholder (`.github/scripts/check-secret-properties.sh`, which runs
+  locally too, with yq and jq);
+- gitleaks finds a secret-looking string in the commits (`.gitleaks.toml` lists the allowed false positives).
+
+Turn on GitHub's secret scanning and push protection as well (Settings > Code security), which block known token
+formats before they're pushed.
+
+### Rotating secrets
+
+On AWS each generated secret has a version in the `secret_versions` variable (`infra/variables.tf`). To rotate one,
+set its version one higher (in `terraform.tfvars`, listing the whole map, or in the default) and apply; Terraform
+generates a new value into SSM. What else it needs:
+
+| Secret | After the apply |
+|---|---|
+| `db-aggregation-password`, `db-file-ingestion-password`, `db-gateway-password`, `db-keycloak-password` | The apply's `db-setup` sets the new password in the database. Restart that service straight away (`aws ecs update-service --cluster transaction-aggregation --service <name> --force-new-deployment`): open connections keep working, new ones fail until the tasks restart with the new value |
+| `db-password` (master) | Nothing: RDS takes it during the apply, and only `db-setup` uses it |
+| `gateway-client-secret` | Keycloak imports the realm only on its first start, so copy the new value from SSM into Keycloak (admin console > realm `transaction-aggregation` > Clients > `gateway` > Credentials), then restart the gateway. Sign-in fails until both have it |
+| `keycloak-admin-password`, `demo-user-password`, `demo-admin-password` | Keycloak uses them only on its first start: after the apply, set the new value (from SSM) in the admin console |
+| `grafana-admin-password` | Restart Grafana: it keeps no state on AWS, so it sets the admin password on every start |
+
+Locally: change the file in `secrets/` and run `docker compose up -d`. `db-setup` sets the database users' new
+passwords on every run; for the master password (`postgres_password`), change it in Postgres too (see
+[Running](#running)); Keycloak's and Grafana's apply only to a new volume, or change them in the app.
 
 ## Code style
 
@@ -275,6 +369,19 @@ port (API 8090, worker 8081), never on the public API port.
 reachable with its listener running (`kafka`). These are in the readiness group only, so a lost dependency takes an
 instance out of traffic without restarting it. blackbox-exporter probes both endpoints, so Prometheus sees a service
 that is running but unhealthy, not just one that is down.
+
+**Logs.** The API, worker and gateway log every request on entry (method, path and query, caller, size) and on
+exit (status, time taken, user), except actuator requests and the UI's static assets. Every line written while
+handling a request carries its id and, once signed in, the user (MDC, `logging.pattern.correlation`):
+
+```
+... [nio-8000-exec-1] [6858b368-2a5c-4a6c-87d8-948900887dbf,demo-user] c.t.gateway.web.RequestLoggingFilter : Response 200 to GET /api/v1/files in 42 ms
+```
+
+The gateway gives each request its id (a caller's own `X-Request-Id` is kept if it is a plain token of up to 64
+characters), returns it in the response's `X-Request-Id` and forwards it to the worker or API, which log the same id.
+To follow a request, search the services' logs for its id (CloudWatch Logs on AWS). The user is the Keycloak username
+at the gateway and the token's subject (`sub`) at the worker; the API has no users.
 
 **Metrics** (beyond JVM, HTTP, database pool and Kafka client metrics):
 

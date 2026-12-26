@@ -1,0 +1,8 @@
+# gitleaks (the secrets workflow): its default rules, less false positives.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Service URLs: host names like transaction-aggregation-api:8090 look like API keys to generic-api-key"
+regexTarget = "line"
+regexes = ['''https?://[A-Za-z0-9.-]+:[0-9]+/[A-Za-z0-9/_.-]*''']

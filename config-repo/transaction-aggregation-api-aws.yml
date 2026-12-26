@@ -1,0 +1,20 @@
+# The aggregation API on AWS (profile aws), over application-aws.yml (the database) and its baked-in application.yml.
+# Sets everything its application-local.yml sets locally.
+
+server:
+  port: 8080
+
+spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: aggregation
+
+transaction-aggregation:
+  ingestion:
+    max-batch-size: 1000
+  aggregation:
+    max-range-days: 366
+    max-dimensions: 3
+    default-page-size: 100
+    max-page-size: 1000
+    default-time-zone: Africa/Johannesburg

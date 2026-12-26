@@ -71,11 +71,37 @@ variable "worker_scale_out_lag" {
   default     = 10000
 }
 
-variable "db_password_version" {
-  description = "Increase to generate and apply a new database password (then redeploy the services)."
-  type        = number
-  # 2: realigns the database with the parameter after they were created with different passwords.
-  default = 2
+variable "secret_versions" {
+  description = <<-EOT
+    One version per generated secret (SSM parameter). Increase one and apply to generate a new value and store it in
+    SSM; see "Rotating secrets" in the README for what else each one needs. Override the whole map: list them all.
+  EOT
+  type        = map(number)
+  default = {
+    # The master database user's; 2 realigned the database with the parameter after they were created with different
+    # passwords.
+    "db-password" = 2
+    # Each service's database user (postgres/setup/).
+    "db-aggregation-password"    = 1
+    "db-file-ingestion-password" = 1
+    "db-gateway-password"        = 1
+    "db-keycloak-password"       = 1
+    # Keycloak and Grafana read these only when they first start; change them in the app too.
+    "keycloak-admin-password" = 1
+    "gateway-client-secret"   = 1
+    "demo-user-password"      = 1
+    "demo-admin-password"     = 1
+    "grafana-admin-password"  = 1
+  }
+
+  validation {
+    condition = alltrue([for name in [
+      "db-password", "db-aggregation-password", "db-file-ingestion-password", "db-gateway-password",
+      "db-keycloak-password", "keycloak-admin-password", "gateway-client-secret", "demo-user-password",
+      "demo-admin-password", "grafana-admin-password",
+    ] : contains(keys(var.secret_versions), name)])
+    error_message = "secret_versions must list every secret (see the default)."
+  }
 }
 
 variable "force_destroy_bucket" {

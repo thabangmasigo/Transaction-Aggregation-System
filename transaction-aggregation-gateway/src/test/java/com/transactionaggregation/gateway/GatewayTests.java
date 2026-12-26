@@ -24,6 +24,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Import(TestcontainersConfiguration.class)
+@ActiveProfiles("local")
 @SpringBootTest(properties = {
 		// Actuator on the main port, so MockMvc reaches it too.
 		"management.server.port=", "spring.security.oauth2.client.registration.keycloak.client-secret=test-secret",
@@ -116,6 +118,33 @@ class GatewayTests {
 		// The access token of the user's session (the test's is a placeholder value).
 		assertThat(forwarded.getFirst().getFirst("Authorization")).startsWith("Bearer ").hasSizeGreaterThan(7);
 		assertThat(forwarded.getFirst().containsKey("Cookie")).isFalse();
+	}
+
+	@Test
+	void givesEachRequestAnIdAndSendsItAlong() throws Exception {
+		String requestId = this.mvc.perform(get("/api/v1/files").with(user()))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getHeader("X-Request-Id");
+
+		assertThat(requestId).isNotBlank();
+		assertThat(forwarded.getFirst().get("X-Request-Id")).containsExactly(requestId);
+	}
+
+	@Test
+	void keepsTheCallersRequestIdOnlyIfItLooksLikeOne() throws Exception {
+		this.mvc.perform(get("/api/v1/files").with(user()).header("X-Request-Id", "from-the-caller.1"))
+			.andExpect(header().string("X-Request-Id", "from-the-caller.1"));
+		assertThat(forwarded.getFirst().get("X-Request-Id")).containsExactly("from-the-caller.1");
+
+		String forged = this.mvc
+			.perform(get("/api/v1/files").with(user()).header("X-Request-Id", "x\" INFO forged log line"))
+			.andReturn()
+			.getResponse()
+			.getHeader("X-Request-Id");
+		assertThat(forged).isNotBlank().doesNotContain(" ");
+		assertThat(forwarded.get(1).get("X-Request-Id")).containsExactly(forged);
 	}
 
 	@Test

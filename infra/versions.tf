@@ -52,11 +52,20 @@ locals {
   azs = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 
   # Service discovery (Cloud Map): the worker calls the API, and the collector scrapes both, by these names.
-  namespace    = "${var.name}.local"
-  api_dns      = "transaction-aggregation-api.${local.namespace}"
-  worker_dns   = "transaction-aggregator-ingestion-worker.${local.namespace}"
-  db_name      = "transactions"
-  db_username  = "transactions"
+  namespace         = "${var.name}.local"
+  api_dns           = "transaction-aggregation-api.${local.namespace}"
+  worker_dns        = "transaction-aggregator-ingestion-worker.${local.namespace}"
+  config_server_dns = "config-server.${local.namespace}"
+  db_name           = "transactions"
+  # The master user: administration and db-setup only.
+  db_username = "transactions"
+  # Each service's own user, named like the schema it owns (postgres/setup/).
+  db_users = {
+    aggregation    = "transaction-aggregation-api"
+    file_ingestion = "transaction-aggregator-ingestion-worker"
+    gateway        = "transaction-aggregation-gateway"
+    keycloak       = "keycloak"
+  }
   worker_group = "transaction-aggregator-ingestion-worker"
 
   https = var.domain_name != ""

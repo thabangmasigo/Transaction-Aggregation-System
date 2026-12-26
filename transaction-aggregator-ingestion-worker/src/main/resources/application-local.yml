@@ -1,0 +1,116 @@
+# Local runs (Docker Compose, the IDE) and tests: profile local. The defaults point at localhost; Docker Compose sets
+# the environment variables. On AWS, config-repo/ sets the same properties instead.
+server:
+  # Web is only exposed for the file API and actuator (health/probes).
+  port: ${SERVER_PORT:8081}
+
+spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Imported
+    # here, so they take precedence over this file's placeholders (e.g. password: ${DB_PASSWORD:}). Optional, so a run
+    # without them (tests, or DB_PASSWORD set) still starts.
+    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
+  # Point DB_URL at a separate database in production.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
+    # Its own user, which owns only its schema (file_ingestion).
+    username: ${DB_USERNAME:file_ingestion}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
+  # The file API (/api/v1/files) accepts users' access tokens from Keycloak, as relayed by the gateway: signed with the
+  # realm's keys (fetched from its internal address) and issued by the realm as browsers know it (its public
+  # address). The two differ when Keycloak is reached by another name inside the network.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/transaction-aggregation}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/transaction-aggregation/protocol/openid-connect/certs}
+  servlet:
+    multipart:
+      # Uploads go to S3 as they arrive; larger ones should go to S3 directly with a file event.
+      max-file-size: ${FILES_UPLOAD_MAX_SIZE:200MB}
+      max-request-size: ${FILES_UPLOAD_MAX_SIZE:200MB}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Transaction events; file events have their own group (transaction-aggregator.files.consumer-group).
+      group-id: ${KAFKA_CONSUMER_GROUP:transaction-aggregator-ingestion-worker}
+      # One poll is sent to the API as one batch, so keep this at or below the batch size.
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:500}
+  http:
+    clients:
+      connect-timeout: ${AGGREGATION_API_CONNECT_TIMEOUT:5s}
+      read-timeout: ${AGGREGATION_API_READ_TIMEOUT:30s}
+
+transaction-aggregator:
+  # Transformed transactions are sent to the API, which owns storage. For files, each batch is also a checkpoint.
+  aggregation-api:
+    base-url: ${AGGREGATION_API_BASE_URL:http://localhost:8080}
+    batch-size: ${AGGREGATION_API_BATCH_SIZE:500}
+  files:
+    # Identifies this instance in leader election (file_ingestion.file_processing_leader). Empty: host name plus a
+    # random suffix.
+    instance-id: ${FILES_INSTANCE_ID:}
+    # Only the leader processes files; any instance records file events.
+    leadership:
+      # A leader that doesn't renew within this time loses leadership to the next instance that tries.
+      lease-duration: ${FILES_LEADER_LEASE_DURATION:30s}
+      # How often every instance renews (the leader) or tries to take (the others) leadership. Well under the lease.
+      renew-interval: ${FILES_LEADER_RENEW_INTERVAL:10s}
+    consumer-group: ${FILES_CONSUMER_GROUP:transaction-aggregator-file-intake}
+    poll-interval: ${FILES_POLL_INTERVAL:2s}
+    outbox-relay-interval: ${FILES_OUTBOX_RELAY_INTERVAL:1s}
+    # Attempts without progress (S3 or the API unavailable) before the file is failed: 5s doubling to 5m, ~30 minutes.
+    max-attempts: ${FILES_MAX_ATTEMPTS:10}
+    retry-initial-delay: ${FILES_RETRY_INITIAL_DELAY:5s}
+    retry-max-delay: ${FILES_RETRY_MAX_DELAY:5m}
+    # Failed records stay queryable in the database this long after their file finished; the bad-transactions file
+    # keeps them for good.
+    bad-record-retention: ${FILES_BAD_RECORD_RETENTION:30d}
+    bad-record-purge-interval: ${FILES_BAD_RECORD_PURGE_INTERVAL:1h}
+    bad-files:
+      # Empty: write next to the input file, in its bucket.
+      bucket: ${BAD_FILES_BUCKET:}
+      prefix: ${BAD_FILES_PREFIX:bad-transactions/}
+    s3:
+      region: ${AWS_REGION:af-south-1}
+      # Empty for AWS; set for an S3-compatible store (the local emulator is http://localhost:9000).
+      endpoint: ${S3_ENDPOINT:}
+      path-style-access: ${S3_PATH_STYLE_ACCESS:false}
+      # access-key-id and secret-access-key come from secret files of those names (see spring.config.import); without
+      # them, the AWS SDK's default credentials chain is used.
+    # Files uploaded through the file API (/api/v1/files): s3://<bucket>/<prefix><file id>/<name>.
+    uploads:
+      bucket: ${FILES_UPLOAD_BUCKET:transaction-files}
+      prefix: ${FILES_UPLOAD_PREFIX:incoming/}
+  # Replication defaults suit the single local broker; production needs replicas >= 3 and min-in-sync-replicas 2.
+  topics:
+    transaction-events:
+      name: ${TOPIC_TRANSACTION_EVENTS:transaction-events}
+      # Upper bound on consumer parallelism; partitions can be added later but never removed.
+      partitions: ${TOPIC_TRANSACTION_EVENTS_PARTITIONS:6}
+      replicas: ${TOPIC_TRANSACTION_EVENTS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_TRANSACTION_EVENTS_MIN_ISR:1}
+      # Replay window: covers an outage of the worker or the API.
+      retention: ${TOPIC_TRANSACTION_EVENTS_RETENTION:7d}
+    bad-transactions:
+      name: ${TOPIC_BAD_TRANSACTIONS:bad-transactions}
+      partitions: ${TOPIC_BAD_TRANSACTIONS_PARTITIONS:3}
+      replicas: ${TOPIC_BAD_TRANSACTIONS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_BAD_TRANSACTIONS_MIN_ISR:1}
+      # Kept long enough to investigate, fix and replay.
+      retention: ${TOPIC_BAD_TRANSACTIONS_RETENTION:30d}
+    file-events:
+      name: ${TOPIC_FILE_EVENTS:transaction-files}
+      replicas: ${TOPIC_FILE_EVENTS_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_FILE_EVENTS_MIN_ISR:1}
+      retention: ${TOPIC_FILE_EVENTS_RETENTION:30d}
+    # The outcome of each file once it reaches a final state (the database holds status and progress).
+    file-outcomes:
+      name: ${TOPIC_FILE_OUTCOMES:transaction-file-outcomes}
+      partitions: ${TOPIC_FILE_OUTCOMES_PARTITIONS:3}
+      replicas: ${TOPIC_FILE_OUTCOMES_REPLICAS:1}
+      min-in-sync-replicas: ${TOPIC_FILE_OUTCOMES_MIN_ISR:1}
+      # Compacted: the latest outcome of every file is kept. This is how long a deleted file's tombstone stays.
+      retention: ${TOPIC_FILE_OUTCOMES_TOMBSTONE_RETENTION:1d}

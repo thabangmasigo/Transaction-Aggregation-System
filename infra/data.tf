@@ -1,8 +1,9 @@
 # Postgres (RDS) and the files bucket (S3). Kafka is in kafka.tf.
 
-# --- Database password: generated per apply but only stored in SSM when db_password_version changes. The database
-# takes it from SSM, not from the generator, so the two always match, even when they're created by different applies
-# (e.g. a deploy that failed after creating the parameter). Write-only arguments keep it out of the Terraform state. ---
+# --- The master database user's password: generated per apply but only stored in SSM when its version
+# (secret_versions["db-password"]) changes. The database takes it from SSM, not from the generator, so the two always
+# match, even when they're created by different applies (e.g. a deploy that failed after creating the parameter).
+# Write-only arguments keep it out of the Terraform state. Only db-setup (db-setup.tf) logs in with it. ---
 
 ephemeral "random_password" "db" {
   length  = 32
@@ -11,10 +12,28 @@ ephemeral "random_password" "db" {
 
 resource "aws_ssm_parameter" "db_password" {
   name             = "/${local.name}/db-password"
-  description      = "Postgres password for the transactions user; injected into the services as DB_PASSWORD"
+  description      = "Postgres master user (transactions); used only by db-setup and for administration"
   type             = "SecureString"
   value_wo         = ephemeral.random_password.db.result
-  value_wo_version = var.db_password_version
+  value_wo_version = var.secret_versions["db-password"]
+}
+
+# --- Each service's own database user (postgres/setup/ creates them and sets their passwords), named like the schema
+# it owns. Generated and stored the same way, versions in secret_versions["db-<user>-password"]. ---
+
+ephemeral "random_password" "db_user" {
+  for_each = local.db_users
+  length   = 32
+  special  = false
+}
+
+resource "aws_ssm_parameter" "db_user_password" {
+  for_each         = local.db_users
+  name             = "/${local.name}/db/${each.key}-password"
+  description      = "Postgres password for the ${each.key} user (${each.value}); injected as its DB_PASSWORD"
+  type             = "SecureString"
+  value_wo         = ephemeral.random_password.db_user[each.key].result
+  value_wo_version = var.secret_versions["db-${replace(each.key, "_", "-")}-password"]
 }
 
 # Read back after it's written (it depends on the parameter), only for the database's password.
@@ -23,7 +42,8 @@ ephemeral "aws_ssm_parameter" "db_password" {
   with_decryption = true
 }
 
-# --- RDS PostgreSQL: the smallest instance, single-AZ (PoC). Both services share it, each with its own schema. ---
+# --- RDS PostgreSQL: the smallest instance, single-AZ (PoC). The services share it, each with its own schema and
+# user. ---
 
 resource "aws_db_subnet_group" "this" {
   name       = local.name
@@ -41,7 +61,7 @@ resource "aws_db_instance" "this" {
   db_name             = local.db_name
   username            = local.db_username
   password_wo         = ephemeral.aws_ssm_parameter.db_password.value
-  password_wo_version = var.db_password_version
+  password_wo_version = var.secret_versions["db-password"]
 
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [aws_security_group.db.id]
