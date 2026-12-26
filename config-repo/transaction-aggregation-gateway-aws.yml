@@ -11,6 +11,9 @@ server:
         secure: true
 
 spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: gateway
   security:
     oauth2:
       client:

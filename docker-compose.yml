@@ -4,8 +4,16 @@ name: transaction-aggregation-system
 # what's needed). Each is mounted read-only under /run/secrets in only the services that need it, never put in the
 # environment. The API and worker read theirs as Spring configuration: the target file name is the property name.
 secrets:
+  # The master database user's; only postgres and db-setup use it.
   postgres_password:
     file: ./secrets/postgres_password
+  # Each service's own database user (see postgres/setup/).
+  db_aggregation_password:
+    file: ./secrets/db_aggregation_password
+  db_file_ingestion_password:
+    file: ./secrets/db_file_ingestion_password
+  db_gateway_password:
+    file: ./secrets/db_gateway_password
   s3_access_key_id:
     file: ./secrets/s3_access_key_id
   s3_secret_access_key:
@@ -45,6 +53,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # Gives each service its own database user, owning only its schema, and sets their passwords from secrets/. Runs on
+  # every up (it only changes what differs, e.g. a new password); the services start once it has succeeded.
+  db-setup:
+    image: postgres:17
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        export PGPASSWORD="$$(< /run/secrets/postgres_password)"
+        export AGGREGATION_DB_PASSWORD="$$(< /run/secrets/db_aggregation_password)"
+        export FILE_INGESTION_DB_PASSWORD="$$(< /run/secrets/db_file_ingestion_password)"
+        export GATEWAY_DB_PASSWORD="$$(< /run/secrets/db_gateway_password)"
+        exec psql -f /setup/setup.sql
+    environment:
+      PGHOST: postgres
+      PGDATABASE: transactions
+      PGUSER: transactions
+    secrets:
+      - postgres_password
+      - db_aggregation_password
+      - db_file_ingestion_password
+      - db_gateway_password
+    volumes:
+      - ./postgres/setup:/setup:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   kafka:
     image: apache/kafka:4.1.0
     environment:
@@ -80,9 +115,8 @@ services:
       SPRING_PROFILES_ACTIVE: local
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       AGGREGATION_API_BASE_URL: http://transaction-aggregation-api:8080
-      # File ingestion's tracking: its own schema (file_ingestion) in the shared Postgres.
+      # File ingestion's tracking: its own schema and user (file_ingestion) in the shared Postgres.
       DB_URL: jdbc:postgresql://postgres:5432/transactions
-      DB_USERNAME: transactions
       S3_ENDPOINT: http://s3:9090
       S3_PATH_STYLE_ACCESS: "true"
       AWS_REGION: af-south-1
@@ -91,7 +125,7 @@ services:
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/transaction-aggregation
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/transaction-aggregation/protocol/openid-connect/certs
     secrets:
-      - source: postgres_password
+      - source: db_file_ingestion_password
         target: spring.datasource.password
       # The emulator accepts any credentials; in production, prefer a role (leave these out).
       - source: s3_access_key_id
@@ -101,8 +135,8 @@ services:
     ports:
       - "8081:8081"
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       s3:
@@ -115,18 +149,18 @@ services:
     environment:
       # application-local.yml, with the settings below.
       SPRING_PROFILES_ACTIVE: local
+      # Its own schema and user (aggregation).
       DB_URL: jdbc:postgresql://postgres:5432/transactions
-      DB_USERNAME: transactions
     secrets:
-      - source: postgres_password
+      - source: db_aggregation_password
         target: spring.datasource.password
     ports:
       - "8080:8080"
       # Actuator (health, metrics); internal only in a real deployment.
       - "8090:8090"
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
 
   # --- Demo UI: sign in at http://localhost:8000 as demo or admin (passwords in secrets/demo_*_password) ---
 
@@ -179,22 +213,22 @@ services:
     environment:
       # application-local.yml, with the settings below.
       SPRING_PROFILES_ACTIVE: local
+      # Its own schema and user (gateway).
       DB_URL: jdbc:postgresql://postgres:5432/transactions
-      DB_USERNAME: transactions
       KEYCLOAK_PUBLIC_URL: http://localhost:8180/realms/transaction-aggregation
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/transaction-aggregation
       WORKER_URL: http://transaction-aggregator-ingestion-worker:8081
       API_URL: http://transaction-aggregation-api:8080
     secrets:
-      - source: postgres_password
+      - source: db_gateway_password
         target: spring.datasource.password
       - source: gateway_client_secret
         target: spring.security.oauth2.client.registration.keycloak.client-secret
     ports:
       - "8000:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       keycloak:
         condition: service_healthy
 

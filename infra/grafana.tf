@@ -103,7 +103,7 @@ resource "aws_ssm_parameter" "grafana_admin_password" {
   description      = "Grafana admin password"
   type             = "SecureString"
   value_wo         = ephemeral.random_password.grafana_admin.result
-  value_wo_version = 1
+  value_wo_version = var.secret_versions["grafana-admin-password"]
 }
 
 # Grafana's own AWS access: read its files, query Managed Prometheus and CloudWatch.

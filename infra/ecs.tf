@@ -19,7 +19,7 @@ resource "aws_ecs_cluster" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "service" {
-  for_each          = toset(["api", "worker", "collector", "grafana", "kafka", "gateway", "keycloak", "config-server"])
+  for_each          = toset(["api", "worker", "collector", "grafana", "kafka", "gateway", "keycloak", "config-server", "db-setup"])
   name              = "/ecs/${local.name}/${each.key}"
   retention_in_days = 7
 }
@@ -87,6 +87,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
       Resource = concat(
         [aws_ssm_parameter.db_password.arn, aws_ssm_parameter.grafana_admin_password.arn],
         [for parameter in aws_ssm_parameter.keycloak : parameter.arn],
+        [for parameter in aws_ssm_parameter.db_user_password : parameter.arn],
       )
     }]
   })
@@ -198,7 +199,10 @@ locals {
     { name = "CONFIG_SERVER_ENABLED", value = "true" },
     { name = "CONFIG_SERVER_URL", value = "http://${local.config_server_dns}:8888" },
   ]
-  db_secrets = [{ name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_password.arn }]
+  # Each service's own database user's password (the username is in config-repo/), referenced there as ${DB_PASSWORD}.
+  db_secrets = { for user, service in local.db_users : service => [
+    { name = "DB_PASSWORD", valueFrom = aws_ssm_parameter.db_user_password[user].arn },
+  ] }
 }
 
 resource "aws_ecs_task_definition" "api" {
@@ -224,7 +228,7 @@ resource "aws_ecs_task_definition" "api" {
       { containerPort = 8090, protocol = "tcp" },
     ]
     environment = local.config_client_environment
-    secrets     = local.db_secrets
+    secrets     = local.db_secrets["transaction-aggregation-api"]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -260,7 +264,7 @@ resource "aws_ecs_task_definition" "worker" {
     # On scale-in: time to stop at the next record, finish the batch and release the file processing lease.
     stopTimeout = 60
     environment = local.config_client_environment
-    secrets     = local.db_secrets
+    secrets     = local.db_secrets["transaction-aggregator-ingestion-worker"]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -301,8 +305,8 @@ resource "aws_ecs_service" "api" {
     ignore_changes = [desired_count]
   }
 
-  # Its settings come from the config server at startup.
-  depends_on = [aws_ecs_service.config_server]
+  # Its settings come from the config server at startup; its database user must exist.
+  depends_on = [aws_ecs_service.config_server, terraform_data.db_setup]
 }
 
 resource "aws_ecs_service" "worker" {
@@ -332,7 +336,7 @@ resource "aws_ecs_service" "worker" {
   }
 
   # The worker calls the API, and creates its topics on Kafka at startup.
-  depends_on = [aws_ecs_service.api, aws_ecs_service.config_server, aws_volume_attachment.kafka]
+  depends_on = [aws_ecs_service.api, aws_ecs_service.config_server, aws_volume_attachment.kafka, terraform_data.db_setup]
 }
 
 # --- Autoscaling ---

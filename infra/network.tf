@@ -125,6 +125,12 @@ resource "aws_security_group" "keycloak" {
   vpc_id      = aws_vpc.this.id
 }
 
+resource "aws_security_group" "db_setup" {
+  name        = "${local.name}-db-setup"
+  description = "db-setup task (database users and schemas)"
+  vpc_id      = aws_vpc.this.id
+}
+
 resource "aws_security_group" "config_server" {
   name        = "${local.name}-config-server"
   description = "Config server task (deployment settings from config-repo/)"
@@ -176,6 +182,7 @@ locals {
     db_from_keycloak      = [aws_security_group.db.id, 5432, aws_security_group.keycloak.id, "Postgres from Keycloak"]
     db_from_api           = [aws_security_group.db.id, 5432, aws_security_group.api.id, "Postgres from the API"]
     db_from_worker        = [aws_security_group.db.id, 5432, aws_security_group.worker.id, "Postgres from the worker"]
+    db_from_db_setup      = [aws_security_group.db.id, 5432, aws_security_group.db_setup.id, "Postgres from db-setup (users and schemas)"]
     # For looking at the data: an SSM port-forwarding session through the Kafka host (the db_tunnel_command output).
     db_from_kafka        = [aws_security_group.db.id, 5432, aws_security_group.kafka.id, "Postgres via SSM port forwarding on the Kafka host"]
     kafka_from_worker    = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
@@ -212,6 +219,8 @@ resource "aws_vpc_security_group_egress_rule" "all" {
     config_server = aws_security_group.config_server.id
     gateway       = aws_security_group.gateway.id
     keycloak      = aws_security_group.keycloak.id
+    # Images, SSM and the setup script in S3.
+    db_setup = aws_security_group.db_setup.id
   }
   security_group_id = each.value
   cidr_ipv4         = "0.0.0.0/0"

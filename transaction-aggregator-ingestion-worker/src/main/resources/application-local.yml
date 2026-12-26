@@ -5,10 +5,16 @@ server:
   port: ${SERVER_PORT:8081}
 
 spring:
+  config:
+    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Imported
+    # here, so they take precedence over this file's placeholders (e.g. password: ${DB_PASSWORD:}). Optional, so a run
+    # without them (tests, or DB_PASSWORD set) still starts.
+    import: optional:configtree:${SECRETS_DIR:/run/secrets}/
   # Point DB_URL at a separate database in production.
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
-    username: ${DB_USERNAME:transactions}
+    # Its own user, which owns only its schema (file_ingestion).
+    username: ${DB_USERNAME:file_ingestion}
     # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
     password: ${DB_PASSWORD:}
   # The file API (/api/v1/files) accepts users' access tokens from Keycloak, as relayed by the gateway: signed with the

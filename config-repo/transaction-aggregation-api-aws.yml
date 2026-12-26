@@ -4,6 +4,11 @@
 server:
   port: 8080
 
+spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: aggregation
+
 transaction-aggregation:
   ingestion:
     max-batch-size: 1000

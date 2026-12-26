@@ -1,10 +1,8 @@
 spring:
   config:
-    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
-    # a run without them (tests, or DB_PASSWORD set) still starts.
+    # Deployment settings (config-repo/), see spring.cloud.config. Locally, secrets come in through
+    # application-local.yml instead.
     import:
-      - optional:configtree:${SECRETS_DIR:/run/secrets}/
-      # Deployment settings (config-repo/), see spring.cloud.config.
       - optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   application:
     name: transaction-aggregation-api
@@ -24,6 +22,14 @@ spring:
         multiplier: 1.5
         max-interval: 15000
         max-attempts: 12
+  # The transactions, in the API's own schema of the shared Postgres, owned by its own user (aggregation). Where the
+  # database is (url, username, password) is set per environment.
+  datasource:
+    hikari:
+      schema: aggregation
+  flyway:
+    schemas: aggregation
+    default-schema: aggregation
   mvc:
     problemdetails:
       enabled: true

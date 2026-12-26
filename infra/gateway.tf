@@ -44,7 +44,7 @@ resource "aws_ecs_task_definition" "gateway" {
     ]
     # Its settings: config-repo/ (see config_client_environment in ecs.tf).
     environment = local.config_client_environment
-    secrets = concat(local.db_secrets, [
+    secrets = concat(local.db_secrets["transaction-aggregation-gateway"], [
       { name = "GATEWAY_CLIENT_SECRET", valueFrom = aws_ssm_parameter.keycloak["gateway-client-secret"].arn },
     ])
     logConfiguration = {
@@ -90,7 +90,7 @@ resource "aws_ecs_service" "gateway" {
     ignore_changes = [desired_count]
   }
 
-  depends_on = [aws_lb_listener.http, aws_lb_listener.https, aws_ecs_service.config_server]
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https, aws_ecs_service.config_server, terraform_data.db_setup]
 }
 
 # --- Autoscaling: on CPU and on requests per task ---

@@ -1,10 +1,8 @@
 spring:
   config:
-    # Secrets, one file per property named after it (Docker Compose secrets mount them in /run/secrets). Optional, so
-    # a run without them (tests, or DB_PASSWORD set) still starts.
+    # Deployment settings (config-repo/), see spring.cloud.config. Locally, secrets come in through
+    # application-local.yml instead.
     import:
-      - optional:configtree:${SECRETS_DIR:/run/secrets}/
-      # Deployment settings (config-repo/), see spring.cloud.config.
       - optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   application:
     name: transaction-aggregator-ingestion-worker

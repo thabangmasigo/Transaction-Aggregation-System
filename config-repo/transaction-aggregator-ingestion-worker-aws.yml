@@ -6,6 +6,9 @@ server:
   port: 8081
 
 spring:
+  datasource:
+    # Its own user, owning only its schema (output db_users).
+    username: file_ingestion
   security:
     oauth2:
       resourceserver:
