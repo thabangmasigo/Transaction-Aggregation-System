@@ -76,6 +76,8 @@ services:
   transaction-aggregator-ingestion-worker:
     build: ./transaction-aggregator-ingestion-worker
     environment:
+      # application-local.yml, with the settings below.
+      SPRING_PROFILES_ACTIVE: local
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       AGGREGATION_API_BASE_URL: http://transaction-aggregation-api:8080
       # File ingestion's tracking: its own schema (file_ingestion) in the shared Postgres.
@@ -110,9 +112,9 @@ services:
 
   transaction-aggregation-api:
     build: ./transaction-aggregation-api
-    profiles:
-      - local
     environment:
+      # application-local.yml, with the settings below.
+      SPRING_PROFILES_ACTIVE: local
       DB_URL: jdbc:postgresql://postgres:5432/transactions
       DB_USERNAME: transactions
     secrets:
@@ -175,6 +177,8 @@ services:
   transaction-aggregation-gateway:
     build: ./transaction-aggregation-gateway
     environment:
+      # application-local.yml, with the settings below.
+      SPRING_PROFILES_ACTIVE: local
       DB_URL: jdbc:postgresql://postgres:5432/transactions
       DB_USERNAME: transactions
       KEYCLOAK_PUBLIC_URL: http://localhost:8180/realms/transaction-aggregation
@@ -195,7 +199,7 @@ services:
         condition: service_healthy
 
   # The config server, serving the working copy's config-repo/ (profile native). The services here don't use it (they
-  # run on their application.yml and the settings above); it shows what AWS tasks receive, e.g.
+  # run on profile local and the settings above); it shows what AWS tasks receive, e.g.
   # curl localhost:8888/transaction-aggregation-gateway/aws.
   config-server:
     build: ./transaction-aggregation-config-server

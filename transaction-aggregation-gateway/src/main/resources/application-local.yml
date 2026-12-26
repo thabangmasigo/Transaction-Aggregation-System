@@ -1,0 +1,34 @@
+# Local runs (Docker Compose, the IDE) and tests: profile local. The defaults point at localhost; Docker Compose sets
+# the environment variables. On AWS, config-repo/ sets the same properties instead.
+server:
+  port: ${SERVER_PORT:8000}
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        # Plain HTTP locally.
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transactions}
+    username: ${DB_USERNAME:transactions}
+    # No default: from the secret file spring.datasource.password (see spring.config.import), or DB_PASSWORD.
+    password: ${DB_PASSWORD:}
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            # From the secret file spring.security.oauth2.client.registration.keycloak.client-secret, or
+            # GATEWAY_CLIENT_SECRET.
+            client-secret: ${GATEWAY_CLIENT_SECRET:}
+
+gateway:
+  urls:
+    # Keycloak's realm as browsers reach it, and as the gateway does (they differ when Keycloak has another name inside
+    # the network).
+    keycloak-public: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180/realms/transaction-aggregation}
+    keycloak-internal: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180/realms/transaction-aggregation}
+    worker: ${WORKER_URL:http://localhost:8081}
+    api: ${API_URL:http://localhost:8080}

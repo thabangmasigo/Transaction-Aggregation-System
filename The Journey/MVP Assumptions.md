@@ -176,14 +176,15 @@ CI in at all.
 
 ## Configuration decisions
 
-1. Every setting a service uses is either baked into its `application.yml` (the defaults, what runs locally) or in
-`config-repo/` (a deployment's settings, by profile), served by a Spring Cloud Config Server from the repository's
-main branch. Nothing else: the ECS task definitions only say how to reach the config server, because environment
-variables would silently override config-repo.
+1. Every setting a service uses is baked into its `application.yml` (what's the same everywhere), or set per
+environment: in its `application-local.yml` (profile `local`: local runs and tests, overridable with environment
+variables) or in `config-repo/` (profile `aws`), served by a Spring Cloud Config Server from the repository's main
+branch. Nothing else: the ECS task definitions only say how to reach the config server and pass the secrets, because
+other environment variables would silently override config-repo.
 2. Read at startup only: a change applies when the service restarts. Live refresh was left out; most settings
 (connections, topics, schedules) can't change in a running service anyway, and a restart is explicit.
-3. Without the config server a service fails to start (after about 2 minutes of retries) rather than run on its local
-defaults.
+3. Without the config server a service fails to start (after about 2 minutes of retries) rather than run without its
+settings.
 4. Values that come from the Terraform stack (the database host, the bucket, URLs) are copied into config-repo as
 they are, so the repository shows exactly what runs. The deploy workflow warns when they drift from the stack (e.g.
 after a rebuild). The repository is public, so they're visible (including the AWS account ID in the bucket name);
@@ -191,7 +192,8 @@ nothing there is a secret.
 5. Secrets stay out of config-repo (SSM on AWS, Docker Compose secrets locally), to be revisited.
 6. The config server reads the public repository without credentials and has no authentication of its own: it's
 reachable only inside the VPC and serves nothing secret. It runs as Fargate's smallest task, without autoscaling.
-7. Only the AWS deployment uses it; the local Docker Compose stack keeps its environment settings.
+7. Only the AWS deployment uses it; the local Docker Compose stack runs on profile `local` with its environment
+settings.
 
 ## Demo UI and authentication decisions
 

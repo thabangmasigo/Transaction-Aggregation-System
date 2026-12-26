@@ -1,3 +1,5 @@
+# Local runs (Docker Compose, the IDE) and tests: profile local. The defaults point at localhost; Docker Compose sets
+# the environment variables. On AWS, config-repo/ sets the same properties instead.
 server:
   port: ${SERVER_PORT:8080}
 

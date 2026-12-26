@@ -82,7 +82,7 @@ credentials) are Docker Compose secrets: one file each in `secrets/`,
 which is git-ignored (`secrets.example/` lists them). Each is mounted read-only under `/run/secrets` in only the
 services that need it, never put in the environment, so `docker compose config` and `docker inspect` don't show them.
 The API and worker read theirs as Spring configuration (`spring.config.import: configtree`), the file name being the
-property name, e.g. `spring.datasource.password`; their `application.yml` holds no default passwords. To run a service
+property name, e.g. `spring.datasource.password`; their configuration holds no default passwords. To run a service
 outside Docker, set `DB_PASSWORD`, or point `SECRETS_DIR` at a folder of such files.
 
 Postgres only applies `secrets/postgres_password` when it creates its database. With a `postgres-data` volume created
@@ -102,7 +102,9 @@ container's secret file, e.g. `scripts/psql.sh -c "select count(*) from transact
 Health checks: `http://localhost:8090/actuator/health` (API) and `http://localhost:8081/actuator/health` (worker).
 Dashboards and alerts: see [Observability](#observability).
 
-To run a service from the IDE instead, start only the infrastructure (`docker compose up -d postgres kafka`); the defaults in each `application.yml` point at `localhost`.
+To run a service from the IDE instead, start only the infrastructure (`docker compose up -d postgres kafka`) and run
+it with profile `local` (`SPRING_PROFILES_ACTIVE=local`): the defaults in its `application-local.yml` point at
+`localhost`. Without a profile, a service has no database or URLs and doesn't start.
 
 Tests use Testcontainers, so they need Docker. Without a local JDK 25 they can be run in a container:
 
@@ -240,15 +242,20 @@ Kafka broker, a single-AZ database, plain HTTP without a domain) are listed in `
 
 ## Configuration
 
-Every setting a service uses is in one of two places:
+Every setting a service uses is in one of three places:
 
 | Where | What |
 |---|---|
-| `<service>/src/main/resources/application.yml` | Baked into the image: the defaults, which are what runs locally |
-| `config-repo/` | The deployment's settings (profile `aws`): `application-aws.yml` for all services, `<service>-aws.yml` for one. Served by the config server from `main`, applied over `application.yml` |
+| `<service>/src/main/resources/application.yml` | Baked into the image: what's the same everywhere (schemas, health checks, metrics, routes, the management port) |
+| `<service>/src/main/resources/application-local.yml` | Baked into the image, profile `local`: what differs per environment (ports, the database, URLs, buckets, topics, tunables), with defaults for `localhost` and environment variables Docker Compose sets. Used locally and by the tests |
+| `config-repo/` | Profile `aws`: the same properties as `application-local.yml`, with the deployment's values. `application-aws.yml` for all services (the database), `<service>-aws.yml` for one. Served by the config server from `main`, applied over `application.yml` |
 
-Secrets aren't in either: locally they're Docker Compose secrets (`secrets/`), on AWS SSM parameters that ECS passes
-to the tasks.
+A new environment-specific setting goes in both `application-local.yml` and the service's `config-repo/` file;
+`application.yml` has no environment variables (`${...}`) other than the config server's switches.
+
+Secrets aren't in any of them: locally they're Docker Compose secrets (`secrets/`), on AWS SSM parameters that ECS
+passes to the tasks as environment variables, which `config-repo/` names explicitly (e.g. `spring.datasource.password:
+${DB_PASSWORD}`; the config server serves the placeholder, the service fills it in).
 
 On AWS the task definitions set only `SPRING_PROFILES_ACTIVE=aws`, `CONFIG_SERVER_ENABLED=true` and
 `CONFIG_SERVER_URL`, plus the secrets (`config_client_environment` in `infra/ecs.tf`). Environment variables override
@@ -259,7 +266,7 @@ services; their settings stay in Terraform.
   `aws ecs update-service --cluster transaction-aggregation --service <name> --force-new-deployment` (or "Update
   service > Force new deployment" in the console). A deploy of the same release doesn't restart anything.
 - **No start without it.** On AWS a service waits up to about 2 minutes for the config server, then fails to start
-  rather than run on its local defaults.
+  rather than run without its settings.
 - **Values from the stack** (the database host, the bucket, the Keycloak URLs) are written into `config-repo/` as they
   are. After each apply, the deploy workflow compares them with the stack (`config_repo_values` output) and warns
   where they differ, e.g. after a rebuild; update `config-repo/` and restart the services.

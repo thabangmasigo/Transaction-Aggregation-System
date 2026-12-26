@@ -11,9 +11,9 @@ spring:
   cloud:
     config:
       # The deployment settings (config-repo/, served by the config server), for the profile in SPRING_PROFILES_ACTIVE.
-      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, this file's values apply. Read at startup
-      # only, so a change applies on the next start; without the config server, the start fails rather than running
-      # on this file's local defaults.
+      # Only where CONFIG_SERVER_ENABLED is true (AWS); locally and in tests, profile local (application-local.yml)
+      # applies instead. Read at startup only, so a change applies on the next start; without the config server, the
+      # start fails rather than running without its settings.
       enabled: ${CONFIG_SERVER_ENABLED:false}
       fail-fast: true
       # Waits up to about 2 minutes for the config server (e.g. when both start at once).

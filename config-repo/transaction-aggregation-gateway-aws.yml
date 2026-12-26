@@ -1,11 +1,23 @@
-# The gateway on AWS (profile aws), over application-aws.yml.
+# The gateway on AWS (profile aws), over application-aws.yml (the database) and its baked-in application.yml. Sets
+# everything its application-local.yml sets locally.
 
 server:
+  port: 8000
   servlet:
     session:
+      timeout: 30m
       cookie:
         # Served over HTTPS (output url).
         secure: true
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            # The SSM parameter keycloak gateway-client-secret, which ECS passes to the task as GATEWAY_CLIENT_SECRET.
+            client-secret: ${GATEWAY_CLIENT_SECRET}
 
 gateway:
   urls:
