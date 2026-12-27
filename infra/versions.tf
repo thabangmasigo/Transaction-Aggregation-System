@@ -71,6 +71,8 @@ locals {
   https = var.domain_name != ""
   # How people reach the demo.
   public_url = local.https ? "https://${var.domain_name}" : "http://${aws_lb.api.dns_name}"
+  # The name the browser uses for it.
+  app_host = local.https ? var.domain_name : aws_lb.api.dns_name
   # CloudWatch namespace for the metrics the collector publishes (the worker's consumer lag, for autoscaling).
   metrics_namespace = "TransactionAggregation"
 }

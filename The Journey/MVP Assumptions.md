@@ -173,6 +173,11 @@ State and saved plans are in a private S3 bucket, never workflow artifacts, whic
 repository; the email and allowed IPs are secrets and sensitive in Terraform, so public plans hide them. The
 bootstrap (image repositories, state bucket, roles) is applied locally once and keeps local state: it's what lets
 CI in at all.
+The load balancer stays limited to allowed IPs; for when yours changes, an SSM port-forwarding tunnel through the
+Kafka host reaches its private address (app_tunnel_command), signed in with AWS credentials. Chosen over AWS Client
+VPN (about $70+ a month), a script that rewrites the allowed IPs (a redeploy or drift outside Terraform on every
+change), and opening the load balancer to everyone (the login protects the app, but it's a demo with test data and
+Keycloak's and Grafana's own sign-in pages would face the internet too).
 
 ## Configuration decisions
 
