@@ -130,7 +130,7 @@ month**, so deploy it for demos and tests and tear it down afterwards.
 | Gateway autoscaling | 1-3 tasks, on CPU (60%) and requests per task |
 | API autoscaling | 1-4 tasks, on CPU (60%); reached only by the gateway and the worker |
 | Worker autoscaling | 1-6 tasks, on its consumer lag on `transaction-events` (kafka-exporter's, published to CloudWatch by the collector) |
-| Ingress | Application Load Balancer to the gateway (the demo UI and the APIs), Keycloak (`/auth`) and Grafana (`/grafana`), from `allowed_cidrs` only. With a domain (`DOMAIN_NAME`): HTTPS with a free ACM certificate, HTTP redirected; without: plain HTTP on the load balancer's own name |
+| Ingress | Application Load Balancer to the gateway (the demo UI and the APIs), Keycloak (`/auth`) and Grafana (`/grafana`), from `allowed_cidrs` only (or through an SSM tunnel, `app_tunnel_command`). With a domain (`DOMAIN_NAME`): HTTPS with a free ACM certificate, HTTP redirected; without: plain HTTP on the load balancer's own name |
 | Login | Keycloak (one task, data in RDS schema `keycloak`), the realm imported from `keycloak/` on first start; its secrets and the demo users' passwords generated into SSM (`keycloak_secret_parameters` output) |
 | Kafka | One KRaft broker (the same `apache/kafka` image and settings as locally) on a `t4g.small` EC2 instance, topics on a separate EBS volume that survives instance replacement; inside the VPC only, plaintext; shell through SSM Session Manager |
 | Postgres | RDS PostgreSQL 17, `db.t4g.micro`, single-AZ |
@@ -226,6 +226,21 @@ Looking at the data: the database only accepts connections from inside the VPC. 
 the database through the Kafka host, with no open ports) and connect to `localhost:15432`, database `transactions`,
 SSL required: as the master user `transactions` (password: `db_password_parameter` output), or, to see only what a
 service sees, as its user (`db_users` and `db_password_parameters` outputs).
+
+Reaching the app when your IP isn't in `ALLOWED_CIDRS` (it changed, or you're elsewhere): the same kind of tunnel,
+to the load balancer. Point the app's name at this machine and run the `app_tunnel_command` output from the
+repository root (it forwards `localhost:443` to the load balancer's private address through the Kafka host):
+
+```sh
+sudo sh -c 'echo "127.0.0.1 demo.lebezee.com" >> /etc/hosts'   # your domain_name
+$(terraform -chdir=infra output -raw app_tunnel_command)
+```
+
+Then open the `url` output as usual: the certificate, the Keycloak login and Grafana all work, since the browser
+still uses the real name. It needs your AWS credentials (`ssm:StartSession`, `ec2:DescribeNetworkInterfaces`), not
+an allowed IP, and opens nothing to the internet. The session ends with Ctrl-C or after SSM's idle timeout (20
+minutes by default); run it again. Remove the `/etc/hosts` line afterwards, or the name only works while the tunnel
+runs. `ALLOWED_CIDRS` can even be `[]`, leaving the tunnel as the only way in.
 
 Tear down (the images and bootstrap stay): Actions > **deploy** > Run workflow with `destroy`, then approve.
 

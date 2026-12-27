@@ -188,6 +188,9 @@ locals {
     kafka_from_worker    = [aws_security_group.kafka.id, 9092, aws_security_group.worker.id, "Kafka from the worker"]
     kafka_from_collector = [aws_security_group.kafka.id, 9092, aws_security_group.collector.id, "Kafka from kafka-exporter"]
     grafana_from_alb     = [aws_security_group.grafana.id, 3000, aws_security_group.alb.id, "Grafana from the load balancer"]
+    # A way in without an allowed IP: an SSM port-forwarding session through the Kafka host to the load balancer's
+    # private address (the app_tunnel_command output).
+    alb_from_kafka = [aws_security_group.alb.id, local.https ? 443 : 80, aws_security_group.kafka.id, "The app via SSM port forwarding on the Kafka host"]
     # The services read their deployment settings at startup.
     config_from_api     = [aws_security_group.config_server.id, 8888, aws_security_group.api.id, "Settings for the API"]
     config_from_worker  = [aws_security_group.config_server.id, 8888, aws_security_group.worker.id, "Settings for the worker"]

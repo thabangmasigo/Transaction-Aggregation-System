@@ -32,6 +32,16 @@ output "kafka_instance_id" {
   value       = aws_instance.kafka.id
 }
 
+output "app_tunnel_command" {
+  description = <<-EOT
+    The app without an allowed IP (allowed_cidrs): forwards localhost:443 (80 without a domain) to the load balancer's
+    private address through the Kafka host (SSM, needs the Session Manager plugin), so it works from any network with
+    your AWS credentials. Run it from the repository root; it says which /etc/hosts line to add while it runs (remove
+    it afterwards). Then open the url output.
+  EOT
+  value       = "infra/scripts/app-tunnel.sh ${var.region} ${aws_instance.kafka.id} ${aws_lb.api.name} ${local.app_host} ${local.https ? 443 : 80}"
+}
+
 output "db_tunnel_command" {
   description = <<-EOT
     The database isn't reachable from outside the VPC. This forwards localhost:15432 to it through the Kafka host (SSM,

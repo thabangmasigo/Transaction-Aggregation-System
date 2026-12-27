@@ -11,7 +11,7 @@ variable "name" {
 }
 
 variable "allowed_cidrs" {
-  description = "Who may reach the load balancer, e.g. [\"203.0.113.7/32\"] for your own IP. Keep this narrow: it's a demo."
+  description = "Who may reach the load balancer, e.g. [\"203.0.113.7/32\"] for your own IP. Keep this narrow: it's a demo. Can be [] (no public access): the app_tunnel_command output reaches it from anywhere, with AWS credentials."
   type        = list(string)
   # Kept out of plan output, which is public in a public repository's workflow runs.
   sensitive = true
